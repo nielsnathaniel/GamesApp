@@ -36,6 +36,7 @@ fun getGameLogoResId(gameType: GameType): Int? {
         GameType.REGENWORMEN -> R.drawable.game_regenwormen
         GameType.TICKET_TO_RIDE -> R.drawable.game_tickettoride
         GameType.RISK -> R.drawable.game_risk
+        GameType.KEEZEN -> R.drawable.game_keezen
         else -> null
     }
 }
@@ -56,6 +57,7 @@ fun getGameLogoResIdByName(name: String): Int? {
         norm.contains("regenworm") || norm.contains("worm") -> R.drawable.game_regenwormen
         norm.contains("ticket") || norm.contains("trein") -> R.drawable.game_tickettoride
         norm.contains("risk") -> R.drawable.game_risk
+        norm.contains("keez") -> R.drawable.game_keezen
         else -> null
     }
 }

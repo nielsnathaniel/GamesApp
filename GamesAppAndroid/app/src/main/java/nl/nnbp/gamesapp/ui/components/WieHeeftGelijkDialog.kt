@@ -255,6 +255,36 @@ val AllDisputeFaqs: List<DisputeFaqItem> = listOf(
         verdict = "⚠️ ALLE VARKENS OPPPAKKEN",
         answer = "Je moet alle varkens die op dat moment op het speelbord staan aan je voorraad toevoegen en je beurt is direct voorbij!",
         isVerdictAllowed = false
+    ),
+
+    // Keezen
+    DisputeFaqItem(
+        gameName = "Keezen",
+        question = "Moet je verplicht ruilen met een Boer als er 2 pionnen op het bord staan?",
+        verdict = "✅ JA, VERPLICHT RUILEN",
+        answer = "Als je een Boer speelt en er staan minstens 2 pionnen op het bord die geruild mogen worden, ben je verplicht te ruilen, zelfs als dat nadelig is. Pionnen op een startveld of in het honk mogen nooit geruild worden.",
+        isVerdictAllowed = true
+    ),
+    DisputeFaqItem(
+        gameName = "Keezen",
+        question = "Mag je met een 4 direct achteruit je eigen thuishonk / hemel in lopen?",
+        verdict = "❌ VERBODEN",
+        answer = "Je mag met de 4 wel 4 stappen achteruit lopen vanaf je startveld om de baan af te snijden, maar je moet het honk altijd voorwaarts inlopen.",
+        isVerdictAllowed = false
+    ),
+    DisputeFaqItem(
+        gameName = "Keezen",
+        question = "Mag je over een pion springen die op zijn eigen startveld staat?",
+        verdict = "❌ ONPASSEERBAAR GEBLOKKEERD",
+        answer = "Een pion op zijn eigen startveld is een veilige haven en vormt een ondoordringbare blokkade voor iedereen. Je mag er niet overheen springen en hem niet slaan.",
+        isVerdictAllowed = false
+    ),
+    DisputeFaqItem(
+        gameName = "Keezen",
+        question = "Wat gebeurt er als je geen enkele geldige zet kunt doen?",
+        verdict = "⚠️ ALLE HANDKAARTEN WEGGOOIEN",
+        answer = "Als je aan de beurt bent en geen enkele kaart uit je hand geldig kunt spelen, moet je al je resterende kaarten voor deze deelronde weggooien en wachten op de volgende deelronde.",
+        isVerdictAllowed = null
     )
 )
 

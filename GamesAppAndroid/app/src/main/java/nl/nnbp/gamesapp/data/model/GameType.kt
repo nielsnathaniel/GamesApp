@@ -152,6 +152,15 @@ enum class GameType(
         maxPlayers = 6,
         description = "Wereldheerschappij assistent: gevechtsdobbelstenen, blitz, versterkingen en missies",
         iconName = "military_tech"
+    ),
+    KEEZEN(
+        id = "Keezen",
+        displayName = "Keezen",
+        isLowestScoreWins = false,
+        minPlayers = 2,
+        maxPlayers = 8,
+        description = "Hollands bordspel met speelkaarten: help je teamgenoot en breng al je pionnen binnen!",
+        iconName = "style"
     );
 
     companion object {

@@ -49,6 +49,7 @@ struct ContentView: View {
         ("Cranium", "Cranium"),
         ("Fifty Fifty", "FiftyFifty"),
         ("Risk", "Risk"),
+        ("Keezen", "Keezen"),
         ("Wie begint?", "WieBegint"),
         ("Tafelschikking", "Tafelschikking")
     ]
@@ -415,6 +416,7 @@ struct ContentView: View {
         case "Cranium": return "brain.head.profile"
         case "Fifty Fifty": return "square.stack.3d.up.fill"
         case "Risk": return "shield.lefthalf.filled"
+        case "Keezen": return "suit.spade.fill"
         case "Wie begint?": return "hand.tap.fill"
         default: return "gamecontroller.fill"
         }
@@ -435,6 +437,7 @@ struct ContentView: View {
         case "Cranium": return .purple
         case "Fifty Fifty": return .orange
         case "Risk": return .red
+        case "Keezen": return .indigo
         case "Wie begint?": return .yellow
         default: return .green
         }
@@ -475,6 +478,8 @@ struct ContentView: View {
             FiftyFiftySetupView()
         case "Risk":
             RiskSetupView()
+        case "Keezen":
+            KeezenSetupView()
         case "Wie begint?":
             StartspelerKiezerView()
         case "Tafelschikking":
@@ -587,12 +592,20 @@ struct ContentView: View {
             CrockinoleGameView(
                 spelers: session.playerNames
             )
+        case "Keezen":
+            KeezenGameView(
+                spelers: session.playerNames,
+                isTeamMode: session.stateData["isTeamMode"] != "0",
+                pionnenPerSpeler: Int(session.stateData["pionnenPerSpeler"] ?? "4") ?? 4
+            )
         default:
             destinationView(for: session.gameName)
         }
     }
 }
 
-#Preview {
-    ContentView()
+struct ContentView_Previews: PreviewProvider {
+    static var previews: some View {
+        ContentView()
+    }
 }

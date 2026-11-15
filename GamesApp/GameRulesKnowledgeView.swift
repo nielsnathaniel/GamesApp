@@ -46,7 +46,7 @@ struct GameRulesKnowledgeView: View {
 
     private let gameFilters = [
         "Alle", "Beverbende", "Balzakken", "Regenwormen", "Love Letter",
-        "Ticket to Ride", "30 Seconds", "Cranium", "Qwixx", "Duizenden", "Pig Hole", "Jatten"
+        "Ticket to Ride", "30 Seconds", "Cranium", "Qwixx", "Duizenden", "Pig Hole", "Jatten", "Keezen"
     ]
 
     private let disputes: [RuleDisputeItem] = [
@@ -169,6 +169,36 @@ struct GameRulesKnowledgeView: View {
             verdict: "Nee, nooit meer",
             verdictType: .forbidden,
             explanation: "Rijen lopen altijd strikt van links naar rechts. Een getal dat je eenmaal hebt overgeslagen mag je tijdens de rest van het spel onder geen beding meer aankruisen!"
+        ),
+
+        // Keezen
+        RuleDisputeItem(
+            game: "Keezen",
+            question: "Moet je verplicht ruilen met een Boer als er 2 pionnen op het bord staan?",
+            verdict: "Ja, verplicht!",
+            verdictType: .rule,
+            explanation: "Als je een Boer speelt en er staan minstens 2 pionnen op het bord die geruild mogen worden, móét je ruilen, zelfs als dat nadelig uitpakt voor jou of je partner. Pionnen op een startveld of in het honk mogen nooit geruild worden."
+        ),
+        RuleDisputeItem(
+            game: "Keezen",
+            question: "Mag je met een 4 direct achteruit je eigen thuishonk / hemel in lopen?",
+            verdict: "Nee, verboden",
+            verdictType: .forbidden,
+            explanation: "Je mag met de 4 wel 4 stappen achteruit lopen vanaf je startveld om zo het hele bord af te snijden, maar je moet het honk altijd voorwaarts inlopen."
+        ),
+        RuleDisputeItem(
+            game: "Keezen",
+            question: "Mag je over een pion springen die op zijn eigen startveld staat?",
+            verdict: "Nee, geblokkeerd",
+            verdictType: .forbidden,
+            explanation: "Een pion op zijn eigen startveld is een 'veilige haven' en vormt een ondoordringbare blokkade voor alle andere pionnen. Je mag er niet overheen springen en hem niet slaan."
+        ),
+        RuleDisputeItem(
+            game: "Keezen",
+            question: "Wat gebeurt er als je geen enkele geldige zet kunt doen?",
+            verdict: "Alle handkaarten weggooien",
+            verdictType: .rule,
+            explanation: "Als je aan de beurt bent en geen enkele kaart uit je hand geldig kunt spelen, moet je al je resterende kaarten voor deze deelronde afleggen en wachten op de volgende deelronde."
         )
     ]
 
@@ -329,6 +359,8 @@ struct GameRulesKnowledgeView: View {
     }
 }
 
-#Preview {
-    GameRulesKnowledgeView()
+struct GameRulesKnowledgeView_Previews: PreviewProvider {
+    static var previews: some View {
+        GameRulesKnowledgeView()
+    }
 }
