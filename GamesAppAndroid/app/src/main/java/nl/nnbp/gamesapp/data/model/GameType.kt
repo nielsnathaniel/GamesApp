@@ -161,6 +161,24 @@ enum class GameType(
         maxPlayers = 8,
         description = "Hollands bordspel met speelkaarten: help je teamgenoot en breng al je pionnen binnen!",
         iconName = "style"
+    ),
+    BOKKEN_SCHIETEN(
+        id = "Bokken Schieten",
+        displayName = "Bokken Schieten",
+        isLowestScoreWins = false,
+        minPlayers = 3,
+        maxPlayers = 6,
+        description = "Slagenspel met geiten en de heuvel: blijf onder de geitenlimiet!",
+        iconName = "pets"
+    ),
+    SABOTEUR(
+        id = "Saboteur",
+        displayName = "Saboteur",
+        isLowestScoreWins = false,
+        minPlayers = 3,
+        maxPlayers = 10,
+        description = "Verborgen rollenspel: graaf naar het goud of saboteer de mijn!",
+        iconName = "handyman"
     );
 
     companion object {

@@ -50,6 +50,8 @@ struct ContentView: View {
         ("Fifty Fifty", "FiftyFifty"),
         ("Risk", "Risk"),
         ("Keezen", "Keezen"),
+        ("Bokken Schieten", "BokkenSchieten"),
+        ("Saboteur", "Saboteur"),
         ("Wie begint?", "WieBegint"),
         ("Tafelschikking", "Tafelschikking")
     ]
@@ -417,6 +419,8 @@ struct ContentView: View {
         case "Fifty Fifty": return "square.stack.3d.up.fill"
         case "Risk": return "shield.lefthalf.filled"
         case "Keezen": return "suit.spade.fill"
+        case "Bokken Schieten": return "hare.fill"
+        case "Saboteur": return "hammer.fill"
         case "Wie begint?": return "hand.tap.fill"
         default: return "gamecontroller.fill"
         }
@@ -438,6 +442,8 @@ struct ContentView: View {
         case "Fifty Fifty": return .orange
         case "Risk": return .red
         case "Keezen": return .indigo
+        case "Bokken Schieten": return .green
+        case "Saboteur": return .orange
         case "Wie begint?": return .yellow
         default: return .green
         }
@@ -480,6 +486,10 @@ struct ContentView: View {
             RiskSetupView()
         case "Keezen":
             KeezenSetupView()
+        case "Bokken Schieten":
+            BokkenSchietenSetupView()
+        case "Saboteur":
+            SaboteurSetupView()
         case "Wie begint?":
             StartspelerKiezerView()
         case "Tafelschikking":
@@ -597,6 +607,16 @@ struct ContentView: View {
                 spelers: session.playerNames,
                 isTeamMode: session.stateData["isTeamMode"] != "0",
                 pionnenPerSpeler: Int(session.stateData["pionnenPerSpeler"] ?? "4") ?? 4
+            )
+        case "Bokken Schieten":
+            BokkenSchietenGameView(
+                spelers: session.playerNames,
+                doelRondes: Int(session.stateData["doelRondes"] ?? "4") ?? 4
+            )
+        case "Saboteur":
+            SaboteurGameView(
+                spelers: session.playerNames,
+                doelRondes: Int(session.stateData["doelRondes"] ?? "3") ?? 3
             )
         default:
             destinationView(for: session.gameName)

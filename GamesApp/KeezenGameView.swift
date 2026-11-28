@@ -7,7 +7,7 @@ struct KeezenGameView: View {
 
     @ObservedObject private var scoreManager = ScoreManager.shared
     @ObservedObject private var soundManager = SoundManager.shared
-    @ObservedObject private var hapticManager = HapticManager.shared
+    private let hapticManager = HapticManager.shared
     @Environment(\.dismiss) private var dismiss
 
     // Spelstatistieken & Voortgang
@@ -204,18 +204,14 @@ struct KeezenGameView: View {
         }
         .sheet(isPresented: $showWinnaarView) {
             WinnaarView(
-                winnaar: winnaarNaam,
-                scores: winnaarScoresSummary,
-                isLowestScoreWins: false,
                 gameName: "Keezen",
-                onNieuwSpel: {
+                winnaarNaam: winnaarNaam,
+                spelersNamen: spelers,
+                scores: pionnenBinnen,
+                isLowestScoreWins: false,
+                onReset: {
                     resetGame()
                     showWinnaarView = false
-                },
-                onSluiten: {
-                    showWinnaarView = false
-                    ActiveGameManager.shared.clearActiveGame()
-                    dismiss()
                 }
             )
         }

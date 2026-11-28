@@ -32,6 +32,8 @@ import nl.nnbp.gamesapp.ui.screens.games.regenwormen.RegenwormenScreen
 import nl.nnbp.gamesapp.ui.screens.games.thirtyseconds.ThirtySecondsScreen
 import nl.nnbp.gamesapp.ui.screens.games.tickettoride.TicketToRideScreen
 import nl.nnbp.gamesapp.ui.screens.games.keezen.KeezenScreen
+import nl.nnbp.gamesapp.ui.screens.games.bokkenschieten.BokkenSchietenScreen
+import nl.nnbp.gamesapp.ui.screens.games.saboteur.SaboteurScreen
 import nl.nnbp.gamesapp.ui.screens.settings.CloudSyncScreen
 import nl.nnbp.gamesapp.ui.screens.settings.GegevensbeheerScreen
 import nl.nnbp.gamesapp.ui.screens.settings.OpgeslagenSpelersScreen
@@ -206,6 +208,8 @@ fun GamesAppMainShell() {
                     GameType.FIFTY_FIFTY -> FiftyFiftyScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                     GameType.RISK -> RiskScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                     GameType.KEEZEN -> KeezenScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
+                    GameType.BOKKEN_SCHIETEN -> BokkenSchietenScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
+                    GameType.SABOTEUR -> SaboteurScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                 }
             }
         }

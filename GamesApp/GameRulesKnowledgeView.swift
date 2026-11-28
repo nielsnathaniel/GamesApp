@@ -46,7 +46,8 @@ struct GameRulesKnowledgeView: View {
 
     private let gameFilters = [
         "Alle", "Beverbende", "Balzakken", "Regenwormen", "Love Letter",
-        "Ticket to Ride", "30 Seconds", "Cranium", "Qwixx", "Duizenden", "Pig Hole", "Jatten", "Keezen"
+        "Ticket to Ride", "30 Seconds", "Cranium", "Qwixx", "Duizenden", "Pig Hole", "Jatten", "Keezen",
+        "Bokken Schieten", "Saboteur"
     ]
 
     private let disputes: [RuleDisputeItem] = [
@@ -199,6 +200,59 @@ struct GameRulesKnowledgeView: View {
             verdict: "Alle handkaarten weggooien",
             verdictType: .rule,
             explanation: "Als je aan de beurt bent en geen enkele kaart uit je hand geldig kunt spelen, moet je al je resterende kaarten voor deze deelronde afleggen en wachten op de volgende deelronde."
+        ),
+
+        // Bokken Schieten
+        RuleDisputeItem(
+            game: "Bokken Schieten",
+            question: "Wat gebeurt er als ik meer geiten heb verzameld dan de heuvel aangeeft?",
+            verdict: "0 punten! (Bok geschoten)",
+            verdictType: .forbidden,
+            explanation: "Als je geitenaantal hoger is dan de heuvelwaarde (geitenlimiet), schiet je een bok en scoor je 0 punten voor die ronde. Spelers met evenveel of minder geiten behouden hun geiten als punten."
+        ),
+        RuleDisputeItem(
+            game: "Bokken Schieten",
+            question: "Moet je verplicht kleur bekennen?",
+            verdict: "Ja, kleur bekennen verplicht",
+            verdictType: .rule,
+            explanation: "Je bent verplicht de voorgespeelde kleur te bekennen als je die in je hand hebt. Alleen als je de gevraagde kleur niet hebt, mag je een willekeurige andere kaart spelen."
+        ),
+        RuleDisputeItem(
+            game: "Bokken Schieten",
+            question: "Welke kaarten vormen de Heuvel (geitenlimiet)?",
+            verdict: "Laagste kaarten van slagen 1 t/m 4",
+            verdictType: .rule,
+            explanation: "In slagen 1 t/m 4 wordt de laagste gespeelde kaart op de heuvel gelegd. De som van deze 4 kaarten vormt aan het einde van de ronde de maximale geitenlimiet."
+        ),
+
+        // Saboteur
+        RuleDisputeItem(
+            game: "Saboteur",
+            question: "Mag je een gangenkaart overdwars aanleggen?",
+            verdict: "Nee, altijd verticaal",
+            verdictType: .forbidden,
+            explanation: "Alle gangenkaarten moeten strikt in dezelfde richting (verticaal) worden aangelegd als de startkaart en de doelkaarten."
+        ),
+        RuleDisputeItem(
+            game: "Saboteur",
+            question: "Moeten alle gangen van een nieuwe kaart aansluiten op aangrenzende kaarten?",
+            verdict: "Ja, alle zijden moeten passen",
+            verdictType: .rule,
+            explanation: "Een gangenkaart mag alleen worden aangelegd als alle zijden die grenzen aan reeds liggende kaarten exact op elkaar aansluiten. Een doodlopende weg tegen een open gang mag nooit!"
+        ),
+        RuleDisputeItem(
+            game: "Saboteur",
+            question: "Mag je een actiekaart spelen als je gereedschap kapot is?",
+            verdict: "Ja, actiekaarten zijn toegestaan",
+            verdictType: .allowed,
+            explanation: "Met kapot gereedschap (karretje, lamp of pikhouweel) mag je GEEN gangenkaarten meer aanleggen, maar je mag wél nog actiekaarten spelen (zoals repareren, kaart bekijken of steenlawine) of passen."
+        ),
+        RuleDisputeItem(
+            game: "Saboteur",
+            question: "Hoeveel goudklompjes krijgen de saboteurs als het goud niet bereikt wordt?",
+            verdict: "4, 3 of 2 goudklompjes",
+            verdictType: .rule,
+            explanation: "Bij 1 saboteur krijgt deze 4 goudklompjes. Bij 2 of 3 saboteurs krijgt ieder 3 goudklompjes. Bij 4 saboteurs krijgt ieder 2 goudklompjes. De goudzoekers krijgen 0."
         )
     ]
 

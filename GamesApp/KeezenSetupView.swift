@@ -301,7 +301,7 @@ struct KeezenSetupView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showStartspelerKiezer) {
-            StartspelerKiezerView(spelers: activePlayerNames)
+            StartspelerKiezerView()
         }
         .sheet(isPresented: $showRulesSheet) {
             KeezenRulesSheet()
@@ -367,9 +367,11 @@ struct KeezenSetupView: View {
         } else {
             SnelleEindscoreGameView(
                 gameName: "Keezen",
-                imageName: "Keezen",
-                initialSpelers: activePlayerNames,
-                isLowestScoreWins: false
+                assetName: "Keezen",
+                themeColor: .indigo,
+                spelers: activePlayerNames,
+                isLowestScoreWins: false,
+                scoreUnit: "pionnen"
             )
         }
     }

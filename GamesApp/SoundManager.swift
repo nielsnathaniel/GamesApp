@@ -77,6 +77,23 @@ final class SoundManager: ObservableObject {
         play(soundKey: "fail", fallbackSystemSound: 1006)
     }
 
+    // Convenience aliases
+    func playTick() {
+        playTimerTick()
+    }
+
+    func playSuccess() {
+        playBalzakGood()
+    }
+
+    func playFanfare() {
+        playBalzakGood()
+    }
+
+    func playBuzzer() {
+        playTimerBuzzer()
+    }
+
     private func play(soundKey: String, fallbackSystemSound: SystemSoundID) {
         if let player = audioPlayers[soundKey] {
             player.currentTime = 0

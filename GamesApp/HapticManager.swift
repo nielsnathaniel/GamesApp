@@ -1,7 +1,7 @@
 import UIKit
 
 /// Centrale beheerder voor voelbare trillingen (Haptic Feedback) via de iPhone Taptic Engine
-final class HapticManager {
+final class HapticManager: ObservableObject {
     static let shared = HapticManager()
 
     private let lightGenerator = UIImpactFeedbackGenerator(style: .light)
@@ -59,6 +59,24 @@ final class HapticManager {
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) { [weak self] in
             self?.notificationGenerator.notificationOccurred(.success)
+        }
+    }
+
+    /// Convenience helpers
+    func playTickHaptic() {
+        selection()
+    }
+
+    func playVictoryHaptic() {
+        celebration()
+    }
+
+    func playImpact(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .medium) {
+        switch style {
+        case .light, .soft: light()
+        case .medium: medium()
+        case .heavy, .rigid: heavy()
+        @unknown default: medium()
         }
     }
 }

@@ -285,6 +285,57 @@ val AllDisputeFaqs: List<DisputeFaqItem> = listOf(
         verdict = "⚠️ ALLE HANDKAARTEN WEGGOOIEN",
         answer = "Als je aan de beurt bent en geen enkele kaart uit je hand geldig kunt spelen, moet je al je resterende kaarten voor deze deelronde weggooien en wachten op de volgende deelronde.",
         isVerdictAllowed = null
+    ),
+    // Bokken Schieten
+    DisputeFaqItem(
+        gameName = "Bokken Schieten",
+        question = "Wat gebeurt er als ik meer geiten heb verzameld dan de heuvel?",
+        verdict = "❌ 0 PUNTEN (BOK GESCHOTEN)",
+        answer = "Als je geitenaantal hoger is dan de heuvelwaarde (geitenlimiet), schiet je een bok en scoor je 0 punten voor die ronde. Spelers met evenveel of minder geiten behouden hun geiten als punten.",
+        isVerdictAllowed = false
+    ),
+    DisputeFaqItem(
+        gameName = "Bokken Schieten",
+        question = "Moet je verplicht kleur bekennen bij Bokken Schieten?",
+        verdict = "⚖️ KLEUR BEKENNEN VERPLICHT",
+        answer = "Je bent verplicht de voorgespeelde kleur te bekennen als je die in je hand hebt. Alleen als je de gevraagde kleur niet hebt, mag je een willekeurige andere kaart spelen.",
+        isVerdictAllowed = null
+    ),
+    DisputeFaqItem(
+        gameName = "Bokken Schieten",
+        question = "Welke kaarten vormen de Heuvel (geitenlimiet)?",
+        verdict = "⚖️ LAAGSTE KAARTEN SLAGEN 1 T/M 4",
+        answer = "In slagen 1 t/m 4 wordt de laagste gespeelde kaart van elke slag op de heuvel gelegd. De som van deze 4 kaarten vormt aan het einde van de ronde de maximale geitenlimiet.",
+        isVerdictAllowed = null
+    ),
+    // Saboteur
+    DisputeFaqItem(
+        gameName = "Saboteur",
+        question = "Mag je een gangenkaart overdwars aanleggen?",
+        verdict = "❌ ALTIJD VERTICAAL",
+        answer = "Alle gangenkaarten moeten strikt in dezelfde richting (verticaal) worden aangelegd als de startkaart en de doelkaarten.",
+        isVerdictAllowed = false
+    ),
+    DisputeFaqItem(
+        gameName = "Saboteur",
+        question = "Moeten alle gangen van een nieuwe kaart exact aansluiten?",
+        verdict = "⚖️ ALLE ZIJDEN MOETEN PASSEN",
+        answer = "Een gangenkaart mag alleen worden aangelegd als alle zijden die grenzen aan reeds liggende kaarten exact op elkaar aansluiten. Een doodlopende weg tegen een open gang mag nooit!",
+        isVerdictAllowed = null
+    ),
+    DisputeFaqItem(
+        gameName = "Saboteur",
+        question = "Mag je een actiekaart spelen als je gereedschap kapot is?",
+        verdict = "✅ ACTIEKAARTEN TOEGESTAAN",
+        answer = "Met kapot gereedschap (karretje, lamp of pikhouweel) mag je GEEN gangenkaarten meer aanleggen, maar je mag wél nog actiekaarten spelen (zoals repareren, kaart bekijken of steenlawine) of een kaart afleggen en passen.",
+        isVerdictAllowed = true
+    ),
+    DisputeFaqItem(
+        gameName = "Saboteur",
+        question = "Hoeveel goudklompjes krijgen de saboteurs als het goud niet bereikt wordt?",
+        verdict = "⚖️ 4, 3 OF 2 GOUDKLOMPJES",
+        answer = "Bij 1 saboteur krijgt deze 4 goudklompjes. Bij 2 of 3 saboteurs krijgt ieder 3 goudklompjes. Bij 4 saboteurs krijgt ieder 2 goudklompjes. De goudzoekers krijgen 0.",
+        isVerdictAllowed = null
     )
 )
 
