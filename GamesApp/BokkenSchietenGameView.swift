@@ -18,8 +18,8 @@ struct BokkenSchietenGameView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var huidigeRonde: Int = 1
-    @State private var geitenLimiet: Int = 20
-    @State private var heuvelKaarten: [Int] = [5, 5, 5, 5]
+    @State private var geitenLimiet: Int = 0
+    @State private var heuvelKaarten: [Int] = [0, 0, 0, 0]
     @State private var geitenDezeRonde: [Int]
     @State private var totaleScores: [Int]
     @State private var geschiedenis: [BokkenSchietenRondeRecord] = []
@@ -289,7 +289,7 @@ struct BokkenSchietenGameView: View {
     @ViewBuilder
     private func spelerGeitenCard(index: Int) -> some View {
         let geiten = geitenDezeRonde[safe: index] ?? 0
-        let heeftBokGeschoten = geiten > geitenLimiet
+        let heeftBokGeschoten = geitenLimiet > 0 && geiten > geitenLimiet
 
         VStack(spacing: 10) {
             HStack {
@@ -303,6 +303,11 @@ struct BokkenSchietenGameView: View {
                             .font(.caption)
                             .fontWeight(.bold)
                             .foregroundColor(.red)
+                    } else if geiten > 0 && geitenLimiet == 0 {
+                        Text("🏔️ Vul eerst de heuvelkaarten in")
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundColor(.orange)
                     } else if geiten > 0 {
                         Text("🟢 Binnen limiet (+\(geiten) pt)")
                             .font(.caption)
@@ -327,7 +332,7 @@ struct BokkenSchietenGameView: View {
                 }
             }
 
-            // Knoppen balk
+            // Knoppen balk (-5, -1 in rood; +1, +5 in groen)
             HStack(spacing: 8) {
                 Button(action: {
                     if geitenDezeRonde[index] >= 5 {
@@ -336,15 +341,18 @@ struct BokkenSchietenGameView: View {
                         saveActiveSession()
                     } else if geitenDezeRonde[index] > 0 {
                         geitenDezeRonde[index] = 0
+                        hapticManager.playImpact(.light)
                         saveActiveSession()
                     }
                 }) {
                     Text("-5")
                         .font(.subheadline)
                         .fontWeight(.bold)
-                        .frame(width: 38, height: 36)
-                        .background(Color(UIColor.tertiarySystemFill))
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 14)
+                        .frame(height: 38)
+                        .background(Color.red.opacity(geiten > 0 ? 0.85 : 0.35))
+                        .cornerRadius(8)
                 }
                 .disabled(geiten <= 0)
 
@@ -355,12 +363,14 @@ struct BokkenSchietenGameView: View {
                         saveActiveSession()
                     }
                 }) {
-                    Image(systemName: "minus")
+                    Text("-1")
                         .font(.subheadline)
                         .fontWeight(.bold)
-                        .frame(width: 38, height: 36)
-                        .background(Color(UIColor.tertiarySystemFill))
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 14)
+                        .frame(height: 38)
+                        .background(Color.red.opacity(geiten > 0 ? 1.0 : 0.35))
+                        .cornerRadius(8)
                 }
                 .disabled(geiten <= 0)
 
@@ -369,47 +379,41 @@ struct BokkenSchietenGameView: View {
                 Button(action: {
                     geitenDezeRonde[index] += 1
                     hapticManager.playImpact(.medium)
-                    if geitenDezeRonde[index] == geitenLimiet + 1 {
+                    if geitenLimiet > 0 && geitenDezeRonde[index] == geitenLimiet + 1 {
                         soundManager.playBuzzer()
                     } else {
                         soundManager.playTick()
                     }
                     saveActiveSession()
                 }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "plus")
-                        Text("1")
-                    }
-                    .font(.subheadline)
-                    .fontWeight(.bold)
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 14)
-                    .frame(height: 36)
-                    .background(Color.green)
-                    .cornerRadius(8)
+                    Text("+1")
+                        .font(.subheadline)
+                        .fontWeight(.bold)
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 14)
+                        .frame(height: 38)
+                        .background(Color.green)
+                        .cornerRadius(8)
                 }
 
                 Button(action: {
                     geitenDezeRonde[index] += 5
                     hapticManager.playImpact(.heavy)
-                    if geitenDezeRonde[index] > geitenLimiet {
+                    if geitenLimiet > 0 && geitenDezeRonde[index] > geitenLimiet {
                         soundManager.playBuzzer()
                     } else {
                         soundManager.playTick()
                     }
                     saveActiveSession()
                 }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "plus")
-                        Text("5")
-                    }
-                    .font(.subheadline)
-                    .fontWeight(.bold)
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 14)
-                    .frame(height: 36)
-                    .background(Color.green.opacity(0.85))
-                    .cornerRadius(8)
+                    Text("+5")
+                        .font(.subheadline)
+                        .fontWeight(.bold)
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 14)
+                        .frame(height: 38)
+                        .background(Color.green.opacity(0.85))
+                        .cornerRadius(8)
                 }
             }
         }
@@ -499,8 +503,8 @@ struct BokkenSchietenGameView: View {
 
         huidigeRonde += 1
         geitenDezeRonde = Array(repeating: 0, count: spelers.count)
-        heuvelKaarten = [5, 5, 5, 5]
-        geitenLimiet = 20
+        heuvelKaarten = [0, 0, 0, 0]
+        geitenLimiet = 0
 
         hapticManager.playImpact(.heavy)
         saveActiveSession()
@@ -543,8 +547,8 @@ struct BokkenSchietenGameView: View {
 
     private func resetGame() {
         huidigeRonde = 1
-        geitenLimiet = 20
-        heuvelKaarten = [5, 5, 5, 5]
+        geitenLimiet = 0
+        heuvelKaarten = [0, 0, 0, 0]
         geitenDezeRonde = Array(repeating: 0, count: spelers.count)
         totaleScores = Array(repeating: 0, count: spelers.count)
         geschiedenis = []

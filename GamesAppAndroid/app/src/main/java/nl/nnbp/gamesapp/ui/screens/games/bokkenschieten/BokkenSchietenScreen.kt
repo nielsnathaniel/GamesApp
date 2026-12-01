@@ -86,8 +86,8 @@ fun BokkenSchietenScreen(
     }
     var geitenLimiet by remember {
         mutableStateOf(
-            if (isResumeActive && session != null) session.stateData["geitenLimiet"]?.toIntOrNull() ?: 20
-            else 20
+            if (isResumeActive && session != null) session.stateData["geitenLimiet"]?.toIntOrNull() ?: 0
+            else 0
         )
     }
     val heuvelKaarten = remember {
@@ -97,10 +97,10 @@ fun BokkenSchietenScreen(
             if (saved != null && saved.size == 4) {
                 list.addAll(saved)
             } else {
-                list.addAll(listOf(5, 5, 5, 5))
+                list.addAll(listOf(0, 0, 0, 0))
             }
         } else {
-            list.addAll(listOf(5, 5, 5, 5))
+            list.addAll(listOf(0, 0, 0, 0))
         }
         list
     }
@@ -192,8 +192,8 @@ fun BokkenSchietenScreen(
         for (i in 0 until playerCount) {
             if (i < geitenDezeRonde.size) geitenDezeRonde[i] = 0
         }
-        geitenLimiet = 20
-        repeat(4) { idx -> heuvelKaarten[idx] = 5 }
+        geitenLimiet = 0
+        repeat(4) { idx -> heuvelKaarten[idx] = 0 }
 
         soundManager.playTick()
         saveActiveSession()
@@ -235,8 +235,8 @@ fun BokkenSchietenScreen(
 
     fun resetGame() {
         currentRound = 1
-        geitenLimiet = 20
-        repeat(4) { idx -> heuvelKaarten[idx] = 5 }
+        geitenLimiet = 0
+        repeat(4) { idx -> heuvelKaarten[idx] = 0 }
         for (i in 0 until totalScores.size) totalScores[i] = 0
         for (i in 0 until geitenDezeRonde.size) geitenDezeRonde[i] = 0
         roundHistory.clear()
@@ -567,8 +567,9 @@ fun BokkenSchietenScreen(
 
                 itemsIndexed(names) { index, speler ->
                     val geiten = geitenDezeRonde.getOrNull(index) ?: 0
-                    val isBok = geiten > geitenLimiet
+                    val isBok = geitenLimiet > 0 && geiten > geitenLimiet
                     val totaal = totalScores.getOrNull(index) ?: 0
+                    val redButtonColor = Color(0xFFE53935)
 
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -593,75 +594,148 @@ fun BokkenSchietenScreen(
                                     Text("Totaalscore: $totaal pnt", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
 
-                                if (isBok) {
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.error,
-                                        shape = RoundedCornerShape(6.dp)
-                                    ) {
-                                        Text(
-                                            "💥 Bok! (0 pnt)",
-                                            color = Color.White,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                                        )
-                                    }
-                                } else {
-                                    Surface(
-                                        color = SuccessGreen.copy(alpha = 0.15f),
-                                        shape = RoundedCornerShape(6.dp)
-                                    ) {
-                                        Text(
-                                            "✅ +$geiten pnt",
-                                            color = SuccessGreen,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("Aantal geiten: $geiten 🐐", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    IconButton(
-                                        onClick = {
-                                            if (geiten > 0 && index < geitenDezeRonde.size) {
-                                                geitenDezeRonde[index] = geiten - 1
-                                                soundManager.playTick()
-                                                saveActiveSession()
-                                            }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (isBok) {
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.error,
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                "💥 Bok! (0 pnt)",
+                                                color = Color.White,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                            )
                                         }
-                                    ) {
-                                        Icon(Icons.Default.RemoveCircleOutline, contentDescription = "Min")
+                                    } else if (geiten > 0 && geitenLimiet == 0) {
+                                        Surface(
+                                            color = AccentOrange.copy(alpha = 0.15f),
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                "🏔️ Vul heuvel in",
+                                                color = AccentOrange,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    } else {
+                                        Surface(
+                                            color = SuccessGreen.copy(alpha = 0.15f),
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                "✅ +$geiten pnt",
+                                                color = SuccessGreen,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                            )
+                                        }
                                     }
 
                                     Text(
-                                        "$geiten",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp,
-                                        modifier = Modifier.widthIn(min = 24.dp)
+                                        "🐐 $geiten",
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 20.sp,
+                                        color = if (isBok) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
                                     )
+                                }
+                            }
 
-                                    IconButton(
-                                        onClick = {
-                                            if (index < geitenDezeRonde.size) {
-                                                geitenDezeRonde[index] = geiten + 1
-                                                soundManager.playTick()
-                                                saveActiveSession()
-                                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            // Knoppen balk (-5, -1 in rood; +1, +5 in groen)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Button(
+                                    onClick = {
+                                        if (index < geitenDezeRonde.size && geiten > 0) {
+                                            geitenDezeRonde[index] = maxOf(0, geiten - 5)
+                                            soundManager.playTick()
+                                            saveActiveSession()
                                         }
-                                    ) {
-                                        Icon(Icons.Default.AddCircleOutline, contentDescription = "Plus", tint = SuccessGreen)
-                                    }
+                                    },
+                                    enabled = geiten > 0,
+                                    modifier = Modifier.weight(1f).height(40.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(0.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = redButtonColor.copy(alpha = 0.85f),
+                                        contentColor = Color.White,
+                                        disabledContainerColor = redButtonColor.copy(alpha = 0.30f),
+                                        disabledContentColor = Color.White.copy(alpha = 0.7f)
+                                    )
+                                ) {
+                                    Text("-5", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                }
+
+                                Button(
+                                    onClick = {
+                                        if (index < geitenDezeRonde.size && geiten > 0) {
+                                            geitenDezeRonde[index] = geiten - 1
+                                            soundManager.playTick()
+                                            saveActiveSession()
+                                        }
+                                    },
+                                    enabled = geiten > 0,
+                                    modifier = Modifier.weight(1f).height(40.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(0.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = redButtonColor,
+                                        contentColor = Color.White,
+                                        disabledContainerColor = redButtonColor.copy(alpha = 0.30f),
+                                        disabledContentColor = Color.White.copy(alpha = 0.7f)
+                                    )
+                                ) {
+                                    Text("-1", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                }
+
+                                Button(
+                                    onClick = {
+                                        if (index < geitenDezeRonde.size) {
+                                            geitenDezeRonde[index] = geiten + 1
+                                            soundManager.playTick()
+                                            saveActiveSession()
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f).height(40.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(0.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = SuccessGreen,
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    Text("+1", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                }
+
+                                Button(
+                                    onClick = {
+                                        if (index < geitenDezeRonde.size) {
+                                            geitenDezeRonde[index] = geiten + 5
+                                            soundManager.playTick()
+                                            saveActiveSession()
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f).height(40.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(0.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = SuccessGreen.copy(alpha = 0.85f),
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    Text("+5", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 }
                             }
                         }
