@@ -29,7 +29,6 @@ struct BokkenSchietenGameView: View {
     @State private var winnaarNaam: String = ""
     @State private var showResetDialog: Bool = false
     @State private var showRulesSheet: Bool = false
-    @State private var showHeuvelSheet: Bool = false
     @State private var showPuntenWijzigenSheet: Bool = false
 
     init(spelers: [String], doelRondes: Int = 4) {
@@ -181,64 +180,79 @@ struct BokkenSchietenGameView: View {
 
             Divider()
 
-            // Heuvelkaarten bouwer (de 4 gekozen waarden in slagen 1 t/m 4)
-            VStack(alignment: .leading, spacing: 6) {
+            // Heuvelkaarten bouwer (4 losse heuvelkaarten in een ruim 2x2 grid met grote knoppen)
+            VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("Heuvelkaarten (Slag 1 t/m 4)")
-                        .font(.caption)
+                        .font(.subheadline)
                         .fontWeight(.semibold)
                         .foregroundColor(.secondary)
                     Spacer()
                     Text("Som = \(heuvelKaarten.reduce(0, +))")
-                        .font(.caption)
+                        .font(.subheadline)
                         .fontWeight(.bold)
                         .foregroundColor(.green)
                 }
 
-                HStack(spacing: 8) {
+                LazyVGrid(
+                    columns: [
+                        GridItem(.flexible(), spacing: 10),
+                        GridItem(.flexible(), spacing: 10)
+                    ],
+                    spacing: 10
+                ) {
                     ForEach(0..<4, id: \.self) { idx in
-                        VStack(spacing: 4) {
-                            Text("Slag \(idx + 1)")
-                                .font(.system(size: 10))
+                        VStack(spacing: 8) {
+                            Text("Heuvelkaart \(idx + 1)")
+                                .font(.caption)
+                                .fontWeight(.semibold)
                                 .foregroundColor(.secondary)
 
-                            HStack(spacing: 2) {
+                            HStack(spacing: 8) {
                                 Button(action: {
-                                    if heuvelKaarten[idx] > 1 {
+                                    if heuvelKaarten[idx] > 0 {
                                         heuvelKaarten[idx] -= 1
+                                        hapticManager.playTickHaptic()
                                         updateLimietFromKaarten()
                                     }
                                 }) {
                                     Image(systemName: "minus")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .frame(width: 20, height: 20)
+                                        .font(.system(size: 18, weight: .bold))
+                                        .foregroundColor(heuvelKaarten[idx] > 0 ? .primary : .secondary.opacity(0.4))
+                                        .frame(width: 44, height: 44)
                                         .background(Color(UIColor.tertiarySystemFill))
-                                        .clipShape(Circle())
+                                        .cornerRadius(12)
                                 }
+                                .buttonStyle(.plain)
+                                .disabled(heuvelKaarten[idx] <= 0)
 
                                 Text("\(heuvelKaarten[idx])")
-                                    .font(.headline)
-                                    .fontWeight(.bold)
-                                    .frame(minWidth: 22)
+                                    .font(.title2)
+                                    .fontWeight(.heavy)
+                                    .monospacedDigit()
+                                    .frame(maxWidth: .infinity)
 
                                 Button(action: {
-                                    if heuvelKaarten[idx] < 12 {
+                                    if heuvelKaarten[idx] < 20 {
                                         heuvelKaarten[idx] += 1
+                                        hapticManager.playTickHaptic()
                                         updateLimietFromKaarten()
                                     }
                                 }) {
                                     Image(systemName: "plus")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .frame(width: 20, height: 20)
-                                        .background(Color(UIColor.tertiarySystemFill))
-                                        .clipShape(Circle())
+                                        .font(.system(size: 18, weight: .bold))
+                                        .foregroundColor(.white)
+                                        .frame(width: 44, height: 44)
+                                        .background(Color.green)
+                                        .cornerRadius(12)
                                 }
+                                .buttonStyle(.plain)
+                                .disabled(heuvelKaarten[idx] >= 20)
                             }
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
+                        .padding(10)
                         .background(Color(UIColor.tertiarySystemGroupedBackground))
-                        .cornerRadius(8)
+                        .cornerRadius(12)
                     }
                 }
             }
@@ -547,6 +561,7 @@ struct BokkenSchietenGameView: View {
                 "huidigeRonde": "\(huidigeRonde)",
                 "doelRondes": "\(doelRondes)",
                 "geitenLimiet": "\(geitenLimiet)",
+                "heuvelKaarten": heuvelKaarten.map { String($0) }.joined(separator: ","),
                 "totaleScores": totaleScores.map { String($0) }.joined(separator: ","),
                 "geitenDezeRonde": geitenDezeRonde.map { String($0) }.joined(separator: ",")
             ]
@@ -560,6 +575,13 @@ struct BokkenSchietenGameView: View {
 
         if let r = draft.stateData["huidigeRonde"], let rInt = Int(r) {
             huidigeRonde = rInt
+        }
+        if let hk = draft.stateData["heuvelKaarten"] {
+            let items = hk.split(separator: ",").compactMap { Int($0) }
+            if items.count == 4 {
+                heuvelKaarten = items
+                geitenLimiet = items.reduce(0, +)
+            }
         }
         if let lim = draft.stateData["geitenLimiet"], let limInt = Int(lim) {
             geitenLimiet = limInt

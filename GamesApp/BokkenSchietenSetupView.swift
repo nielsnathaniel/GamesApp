@@ -1,23 +1,8 @@
 import SwiftUI
 
-enum BokkenSchietenInvoerModus: String, CaseIterable, Identifiable {
-    case live = "Ronde voor ronde"
-    case snel = "Snelle eindscore"
-
-    var id: String { rawValue }
-
-    var icon: String {
-        switch self {
-        case .live: return "play.circle.fill"
-        case .snel: return "bolt.fill"
-        }
-    }
-}
-
 struct BokkenSchietenSetupView: View {
     @ObservedObject private var scoreManager = ScoreManager.shared
 
-    @State private var invoerModus: BokkenSchietenInvoerModus = .live
     @State private var aantalSpelers: Int = 4
     @State private var aantalRondes: Int = 4
     @State private var spelers: [String] = Array(repeating: "", count: 6)
@@ -66,21 +51,6 @@ struct BokkenSchietenSetupView: View {
                 .padding(.top, 4)
                 .frame(maxWidth: .infinity, alignment: .center)
 
-                // Speelwijze Kiezer (Live vs Snelle Eindscore)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Speelwijze")
-                        .font(.headline)
-                        .padding(.horizontal)
-
-                    Picker("Speelwijze", selection: $invoerModus) {
-                        ForEach(BokkenSchietenInvoerModus.allCases) { modus in
-                            Label(modus.rawValue, systemImage: modus.icon).tag(modus)
-                        }
-                    }
-                    .pickerStyle(SegmentedPickerStyle())
-                    .padding(.horizontal)
-                }
-
                 // Aantal Spelers (3 t/m 6)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Aantal Spelers (3 tot 6)")
@@ -111,32 +81,30 @@ struct BokkenSchietenSetupView: View {
                 }
 
                 // Aantal Rondes
-                if invoerModus == .live {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Aantal Rondes")
-                            .font(.headline)
-                            .padding(.horizontal)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Aantal Rondes")
+                        .font(.headline)
+                        .padding(.horizontal)
 
-                        HStack(spacing: 10) {
-                            ForEach([3, 4, 5, 6], id: \.self) { r in
-                                Button(action: { aantalRondes = r }) {
-                                    Text("\(r) rondes")
-                                        .font(.subheadline)
-                                        .fontWeight(.semibold)
-                                        .foregroundColor(aantalRondes == r ? .white : .primary)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 10)
-                                        .background(aantalRondes == r ? Color.green : Color(UIColor.secondarySystemGroupedBackground))
-                                        .cornerRadius(10)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 10)
-                                                .stroke(Color.green.opacity(0.25), lineWidth: 1)
-                                        )
-                                }
+                    HStack(spacing: 10) {
+                        ForEach([3, 4, 5, 6], id: \.self) { r in
+                            Button(action: { aantalRondes = r }) {
+                                Text("\(r) rondes")
+                                    .font(.subheadline)
+                                    .fontWeight(.semibold)
+                                    .foregroundColor(aantalRondes == r ? .white : .primary)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                                    .background(aantalRondes == r ? Color.green : Color(UIColor.secondarySystemGroupedBackground))
+                                    .cornerRadius(10)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 10)
+                                            .stroke(Color.green.opacity(0.25), lineWidth: 1)
+                                    )
                             }
                         }
-                        .padding(.horizontal)
                     }
+                    .padding(.horizontal)
                 }
 
                 // Opgeslagen Spelers Quick Chips
@@ -222,21 +190,10 @@ struct BokkenSchietenSetupView: View {
 
     @ViewBuilder
     private var destinationGameView: some View {
-        if invoerModus == .live {
-            BokkenSchietenGameView(
-                spelers: activePlayerNames,
-                doelRondes: aantalRondes
-            )
-        } else {
-            SnelleEindscoreGameView(
-                gameName: "Bokken Schieten",
-                assetName: "BokkenSchieten",
-                themeColor: .green,
-                spelers: activePlayerNames,
-                isLowestScoreWins: false,
-                scoreUnit: "geiten"
-            )
-        }
+        BokkenSchietenGameView(
+            spelers: activePlayerNames,
+            doelRondes: aantalRondes
+        )
     }
 }
 

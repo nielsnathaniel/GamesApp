@@ -27,7 +27,6 @@ import nl.nnbp.gamesapp.data.model.GameType
 import nl.nnbp.gamesapp.data.model.PlayerScore
 import nl.nnbp.gamesapp.ui.audio.SoundManager
 import nl.nnbp.gamesapp.ui.components.*
-import nl.nnbp.gamesapp.ui.screens.games.SnelleEindscoreScreen
 import nl.nnbp.gamesapp.ui.screens.winner.WinnaarScreen
 import nl.nnbp.gamesapp.ui.theme.AccentOrange
 import nl.nnbp.gamesapp.ui.theme.PrimaryBlue
@@ -56,7 +55,6 @@ fun BokkenSchietenScreen(
 
     // Setup state
     var isGameStarted by remember { mutableStateOf(isResumeActive) }
-    var inputMode by remember { mutableStateOf("live") } // "live" of "snel"
     var playerCount by remember {
         mutableStateOf(
             if (isResumeActive && session != null) session.playerNames.size
@@ -92,7 +90,20 @@ fun BokkenSchietenScreen(
             else 20
         )
     }
-    val heuvelKaarten = remember { mutableStateListOf(5, 5, 5, 5) }
+    val heuvelKaarten = remember {
+        val list = mutableStateListOf<Int>()
+        if (isResumeActive && session != null) {
+            val saved = session.stateData["heuvelKaarten"]?.split(",")?.mapNotNull { it.toIntOrNull() }
+            if (saved != null && saved.size == 4) {
+                list.addAll(saved)
+            } else {
+                list.addAll(listOf(5, 5, 5, 5))
+            }
+        } else {
+            list.addAll(listOf(5, 5, 5, 5))
+        }
+        list
+    }
     val geitenDezeRonde = remember {
         val list = mutableStateListOf<Int>()
         if (isResumeActive && session != null) {
@@ -128,7 +139,6 @@ fun BokkenSchietenScreen(
     var showWieHeeftGelijkDialog by remember { mutableStateOf(false) }
     var showResetDialog by remember { mutableStateOf(false) }
     var showPuntenWijzigenDialog by remember { mutableStateOf(false) }
-    var showHeuvelDialog by remember { mutableStateOf(false) }
     var winnerPlayerScores by remember { mutableStateOf<List<PlayerScore>?>(null) }
 
     fun activeNames(): List<String> {
@@ -144,6 +154,7 @@ fun BokkenSchietenScreen(
             "huidigeRonde" to "$currentRound",
             "doelRondes" to "$targetRounds",
             "geitenLimiet" to "$geitenLimiet",
+            "heuvelKaarten" to heuvelKaarten.joinToString(","),
             "totaleScores" to totalScores.take(playerCount).joinToString(","),
             "geitenDezeRonde" to geitenDezeRonde.take(playerCount).joinToString(",")
         )
@@ -249,17 +260,6 @@ fun BokkenSchietenScreen(
         return
     }
 
-    // Snelle Eindscore modus
-    if (isGameStarted && inputMode == "snel") {
-        SnelleEindscoreScreen(
-            gameName = "Bokken Schieten",
-            playerNames = activeNames(),
-            onNavigateBack = { isGameStarted = false },
-            isLowestScoreWins = false
-        )
-        return
-    }
-
     Scaffold(
         topBar = {
             TopAppBar(
@@ -312,28 +312,6 @@ fun BokkenSchietenScreen(
                     )
                 }
 
-                // Speelwijze Kiezer
-                item {
-                    Text("Speelwijze", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = inputMode == "live",
-                            onClick = { inputMode = "live" },
-                            label = { Text("Ronde voor ronde") },
-                            leadingIcon = { Icon(Icons.Default.PlayCircle, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        FilterChip(
-                            selected = inputMode == "snel",
-                            onClick = { inputMode = "snel" },
-                            label = { Text("Snelle eindscore") },
-                            leadingIcon = { Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
                 // Aantal Spelers (3 t/m 6)
                 item {
                     Text("Aantal Spelers (3 tot 6)", fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -360,24 +338,22 @@ fun BokkenSchietenScreen(
                     }
                 }
 
-                // Aantal Rondes (Live)
-                if (inputMode == "live") {
-                    item {
-                        Text("Aantal Rondes", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(3, 4, 5, 6).forEach { r ->
-                                val isSelected = targetRounds == r
-                                OutlinedButton(
-                                    onClick = { targetRounds = r },
-                                    modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = if (isSelected) SuccessGreen else Color.Transparent,
-                                        contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
-                                    )
-                                ) {
-                                    Text("$r r.")
-                                }
+                // Aantal Rondes
+                item {
+                    Text("Aantal Rondes", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(3, 4, 5, 6).forEach { r ->
+                            val isSelected = targetRounds == r
+                            OutlinedButton(
+                                onClick = { targetRounds = r },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = if (isSelected) SuccessGreen else Color.Transparent,
+                                    contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                                )
+                            ) {
+                                Text("$r r.")
                             }
                         }
                     }
@@ -500,23 +476,85 @@ fun BokkenSchietenScreen(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(14.dp))
 
-                            // Heuvel Kaarten instellen knop
-                            Button(
-                                onClick = { showHeuvelDialog = true },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen.copy(alpha = 0.15f)),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Icon(Icons.Default.Terrain, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    "Heuvel Kaarten Aanpassen (${heuvelKaarten.joinToString(" + ")} = $geitenLimiet)",
-                                    color = SuccessGreen,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                            // 4 losse heuvelkaarten in een ruim 2x2 grid met grote knoppen
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                listOf(0 to 1, 2 to 3).forEach { (leftIdx, rightIdx) ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        listOf(leftIdx, rightIdx).forEach { idx ->
+                                            val cardVal = heuvelKaarten[idx]
+                                            Surface(
+                                                modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = MaterialTheme.colorScheme.surface
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.padding(10.dp),
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Text(
+                                                        "Heuvelkaart ${idx + 1}",
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        FilledTonalIconButton(
+                                                            onClick = {
+                                                                if (cardVal > 0) {
+                                                                    heuvelKaarten[idx] = cardVal - 1
+                                                                    geitenLimiet = heuvelKaarten.sum()
+                                                                    soundManager.playTick()
+                                                                    saveActiveSession()
+                                                                }
+                                                            },
+                                                            enabled = cardVal > 0,
+                                                            modifier = Modifier.size(44.dp),
+                                                            shape = RoundedCornerShape(12.dp)
+                                                        ) {
+                                                            Icon(Icons.Default.Remove, contentDescription = "Min")
+                                                        }
+
+                                                        Text(
+                                                            "$cardVal",
+                                                            fontSize = 22.sp,
+                                                            fontWeight = FontWeight.ExtraBold
+                                                        )
+
+                                                        FilledIconButton(
+                                                            onClick = {
+                                                                if (cardVal < 20) {
+                                                                    heuvelKaarten[idx] = cardVal + 1
+                                                                    geitenLimiet = heuvelKaarten.sum()
+                                                                    soundManager.playTick()
+                                                                    saveActiveSession()
+                                                                }
+                                                            },
+                                                            enabled = cardVal < 20,
+                                                            modifier = Modifier.size(44.dp),
+                                                            shape = RoundedCornerShape(12.dp),
+                                                            colors = IconButtonDefaults.filledIconButtonColors(
+                                                                containerColor = SuccessGreen,
+                                                                contentColor = Color.White
+                                                            )
+                                                        ) {
+                                                            Icon(Icons.Default.Add, contentDescription = "Plus")
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -704,65 +742,6 @@ fun BokkenSchietenScreen(
                 }
             }
         }
-    }
-
-    // Heuvel Kaarten Instellen Dialog
-    if (showHeuvelDialog) {
-        AlertDialog(
-            onDismissRequest = { showHeuvelDialog = false },
-            title = { Text("Heuvel Kaarten Instellen", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        "Voer de waarde van de 4 laagste kaarten in van slagen 1 t/m 4:",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        for (i in 0 until 4) {
-                            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Slag ${i + 1}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                OutlinedTextField(
-                                    value = "${heuvelKaarten[i]}",
-                                    onValueChange = { str ->
-                                        val num = str.toIntOrNull() ?: 0
-                                        heuvelKaarten[i] = num.coerceIn(1, 15)
-                                        geitenLimiet = heuvelKaarten.sum()
-                                    },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        "Totale Geitenlimiet: $geitenLimiet geiten",
-                        fontWeight = FontWeight.Bold,
-                        color = SuccessGreen,
-                        fontSize = 14.sp
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        geitenLimiet = heuvelKaarten.sum()
-                        saveActiveSession()
-                        showHeuvelDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen)
-                ) {
-                    Text("Toepassen")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showHeuvelDialog = false }) {
-                    Text("Annuleren")
-                }
-            }
-        )
     }
 
     // Startspeler Dialog
