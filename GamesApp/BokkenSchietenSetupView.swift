@@ -1,8 +1,16 @@
 import SwiftUI
 
+enum BokkenSchietenModus: String, CaseIterable, Identifiable {
+    case perSpel = "Per spel"
+    case aantalRondes = "Aantal rondes"
+
+    var id: String { rawValue }
+}
+
 struct BokkenSchietenSetupView: View {
     @ObservedObject private var scoreManager = ScoreManager.shared
 
+    @State private var modus: BokkenSchietenModus = .perSpel
     @State private var aantalSpelers: Int = 4
     @State private var aantalRondes: Int = 4
     @State private var spelers: [String] = Array(repeating: "", count: 6)
@@ -80,31 +88,57 @@ struct BokkenSchietenSetupView: View {
                     .padding(.horizontal)
                 }
 
-                // Aantal Rondes
+                // Spelmodus: Per spel vs Aantal rondes
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Aantal Rondes")
+                    Text("Spelmodus")
                         .font(.headline)
                         .padding(.horizontal)
 
-                    HStack(spacing: 10) {
-                        ForEach([3, 4, 5, 6], id: \.self) { r in
-                            Button(action: { aantalRondes = r }) {
-                                Text("\(r) rondes")
-                                    .font(.subheadline)
-                                    .fontWeight(.semibold)
-                                    .foregroundColor(aantalRondes == r ? .white : .primary)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 10)
-                                    .background(aantalRondes == r ? Color.green : Color(UIColor.secondarySystemGroupedBackground))
-                                    .cornerRadius(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 10)
-                                            .stroke(Color.green.opacity(0.25), lineWidth: 1)
-                                    )
-                            }
+                    Picker("Spelmodus", selection: $modus) {
+                        ForEach(BokkenSchietenModus.allCases) { optie in
+                            Text(optie.rawValue).tag(optie)
                         }
                     }
+                    .pickerStyle(SegmentedPickerStyle())
                     .padding(.horizontal)
+
+                    Text(
+                        modus == .perSpel
+                        ? "1 spel zonder rondes: wie het dichtst bij de geitenlimiet zit zonder eroverheen te gaan, wint."
+                        : "Speel meerdere rondes en verzamel de hoogste totaalscore."
+                    )
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .padding(.horizontal)
+                }
+
+                // Aantal Rondes (alleen bij modus Aantal rondes)
+                if modus == .aantalRondes {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Aantal Rondes")
+                            .font(.headline)
+                            .padding(.horizontal)
+
+                        HStack(spacing: 10) {
+                            ForEach([3, 4, 5, 6], id: \.self) { r in
+                                Button(action: { aantalRondes = r }) {
+                                    Text("\(r) rondes")
+                                        .font(.subheadline)
+                                        .fontWeight(.semibold)
+                                        .foregroundColor(aantalRondes == r ? .white : .primary)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 10)
+                                        .background(aantalRondes == r ? Color.green : Color(UIColor.secondarySystemGroupedBackground))
+                                        .cornerRadius(10)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 10)
+                                                .stroke(Color.green.opacity(0.25), lineWidth: 1)
+                                        )
+                                }
+                            }
+                        }
+                        .padding(.horizontal)
+                    }
                 }
 
                 // Opgeslagen Spelers Quick Chips
@@ -192,7 +226,7 @@ struct BokkenSchietenSetupView: View {
     private var destinationGameView: some View {
         BokkenSchietenGameView(
             spelers: activePlayerNames,
-            doelRondes: aantalRondes
+            doelRondes: modus == .perSpel ? 1 : aantalRondes
         )
     }
 }

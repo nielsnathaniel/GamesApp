@@ -61,12 +61,21 @@ fun BokkenSchietenScreen(
             else 4
         )
     }
-    var targetRounds by remember {
+    var isPerSpelMode by remember {
         mutableStateOf(
-            if (isResumeActive && session != null) session.stateData["doelRondes"]?.toIntOrNull() ?: 4
-            else 4
+            if (isResumeActive && session != null) (session.stateData["doelRondes"]?.toIntOrNull() ?: 1) == 1
+            else true
         )
     }
+    var selectedMultiRounds by remember {
+        mutableStateOf(
+            if (isResumeActive && session != null) {
+                val saved = session.stateData["doelRondes"]?.toIntOrNull() ?: 4
+                if (saved > 1) saved else 4
+            } else 4
+        )
+    }
+    val targetRounds = if (isPerSpelMode) 1 else selectedMultiRounds
     val playerNames = remember {
         val list = mutableStateListOf<String>()
         if (isResumeActive && session != null) {
@@ -162,7 +171,7 @@ fun BokkenSchietenScreen(
             gameName = "Bokken Schieten",
             playerNames = names,
             currentRound = currentRound,
-            summary = "Ronde $currentRound/$targetRounds • Limiet: $geitenLimiet",
+            summary = if (isPerSpelMode) "Los spel • Limiet: $geitenLimiet" else "Ronde $currentRound/$targetRounds • Limiet: $geitenLimiet",
             state = data
         )
     }
@@ -201,12 +210,16 @@ fun BokkenSchietenScreen(
 
     fun finishGame() {
         val names = activeNames()
-        // Laatste ronde meetellen
+        // Laatste ronde (of los spel) berekenen
         for (i in 0 until playerCount) {
             val geiten = geitenDezeRonde.getOrNull(i) ?: 0
-            val pnt = if (geiten <= geitenLimiet) geiten else 0
+            val pnt = if (geitenLimiet > 0 && geiten <= geitenLimiet) geiten else 0
             if (i < totalScores.size) {
-                totalScores[i] += pnt
+                if (isPerSpelMode) {
+                    totalScores[i] = pnt
+                } else {
+                    totalScores[i] += pnt
+                }
             }
         }
 
@@ -280,8 +293,10 @@ fun BokkenSchietenScreen(
                         Icon(Icons.Default.HelpOutline, contentDescription = "Regels & FAQ")
                     }
                     if (isGameStarted) {
-                        IconButton(onClick = { showPuntenWijzigenDialog = true }) {
-                            Icon(Icons.Default.Edit, contentDescription = "Tussenstand Aanpassen")
+                        if (!isPerSpelMode) {
+                            IconButton(onClick = { showPuntenWijzigenDialog = true }) {
+                                Icon(Icons.Default.Edit, contentDescription = "Tussenstand Aanpassen")
+                            }
                         }
                         IconButton(onClick = { showResetDialog = true }) {
                             Icon(Icons.Default.Refresh, contentDescription = "Reset Spel")
@@ -338,22 +353,51 @@ fun BokkenSchietenScreen(
                     }
                 }
 
-                // Aantal Rondes
+                // Spelmodus: Per spel vs Aantal rondes
                 item {
-                    Text("Aantal Rondes", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Spelmodus", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(3, 4, 5, 6).forEach { r ->
-                            val isSelected = targetRounds == r
-                            OutlinedButton(
-                                onClick = { targetRounds = r },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = if (isSelected) SuccessGreen else Color.Transparent,
-                                    contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
-                                )
-                            ) {
-                                Text("$r r.")
+                        FilterChip(
+                            selected = isPerSpelMode,
+                            onClick = { isPerSpelMode = true },
+                            label = { Text("Per spel") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = !isPerSpelMode,
+                            onClick = { isPerSpelMode = false },
+                            label = { Text("Aantal rondes") },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = if (isPerSpelMode) "1 spel zonder rondes: wie het dichtst bij de geitenlimiet zit zonder eroverheen te gaan, wint."
+                        else "Speel meerdere rondes en verzamel de hoogste totaalscore.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                // Aantal Rondes (alleen bij modus Aantal rondes)
+                if (!isPerSpelMode) {
+                    item {
+                        Text("Aantal Rondes", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(3, 4, 5, 6).forEach { r ->
+                                val isSelected = selectedMultiRounds == r
+                                OutlinedButton(
+                                    onClick = { selectedMultiRounds = r },
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = if (isSelected) SuccessGreen else Color.Transparent,
+                                        contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                                    )
+                                ) {
+                                    Text("$r r.")
+                                }
                             }
                         }
                     }
@@ -452,12 +496,12 @@ fun BokkenSchietenScreen(
                             ) {
                                 Column {
                                     Text(
-                                        "Ronde $currentRound van $targetRounds",
+                                        if (isPerSpelMode) "Los spel" else "Ronde $currentRound van $targetRounds",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 18.sp
                                     )
                                     Text(
-                                        "Slag 1-4 bepalen de Heuvel (geitenlimiet)",
+                                        if (isPerSpelMode) "Dichtst bij geitenlimiet wint" else "Slag 1-4 bepalen de Heuvel (geitenlimiet)",
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -591,7 +635,9 @@ fun BokkenSchietenScreen(
                             ) {
                                 Column {
                                     Text(speler, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                                    Text("Totaalscore: $totaal pnt", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (!isPerSpelMode) {
+                                        Text("Totaalscore: $totaal pnt", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
 
                                 Row(
@@ -619,6 +665,20 @@ fun BokkenSchietenScreen(
                                             Text(
                                                 "🏔️ Vul heuvel in",
                                                 color = AccentOrange,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    } else if (geiten > 0 && isPerSpelMode) {
+                                        val verschil = geitenLimiet - geiten
+                                        Surface(
+                                            color = SuccessGreen.copy(alpha = 0.15f),
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                if (verschil == 0) "🎯 Exact!" else "✅ -$verschil onder",
+                                                color = SuccessGreen,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
@@ -745,10 +805,22 @@ fun BokkenSchietenScreen(
                 // Tussenstand Leaderboard
                 item {
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text("Tussenstand", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(
+                        if (isPerSpelMode) "Stand (dichtst bij limiet)" else "Tussenstand",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    val ranked = names.indices.sortedByDescending { totalScores.getOrNull(it) ?: 0 }
+                    val liveScores = names.indices.map { i ->
+                        if (isPerSpelMode) {
+                            val g = geitenDezeRonde.getOrNull(i) ?: 0
+                            if (geitenLimiet > 0 && g <= geitenLimiet) g else 0
+                        } else {
+                            totalScores.getOrNull(i) ?: 0
+                        }
+                    }
+                    val ranked = names.indices.sortedByDescending { liveScores[it] }
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
@@ -756,12 +828,14 @@ fun BokkenSchietenScreen(
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             ranked.forEachIndexed { rank, pIdx ->
                                 val speler = names[pIdx]
-                                val score = totalScores.getOrNull(pIdx) ?: 0
+                                val score = liveScores[pIdx]
+                                val geiten = geitenDezeRonde.getOrNull(pIdx) ?: 0
+                                val isBok = isPerSpelMode && geitenLimiet > 0 && geiten > geitenLimiet
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .background(
-                                            if (rank == 0) SuccessGreen.copy(alpha = 0.12f) else Color.Transparent,
+                                            if (rank == 0 && score > 0) SuccessGreen.copy(alpha = 0.12f) else Color.Transparent,
                                             RoundedCornerShape(6.dp)
                                         )
                                         .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -771,13 +845,28 @@ fun BokkenSchietenScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text("${rank + 1}.", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        Text(speler, fontWeight = if (rank == 0) FontWeight.Bold else FontWeight.Normal)
+                                        Text(speler, fontWeight = if (rank == 0 && score > 0) FontWeight.Bold else FontWeight.Normal)
                                         if (rank == 0 && score > 0) {
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text("👑", fontSize = 12.sp)
                                         }
                                     }
-                                    Text("$score pnt", fontWeight = FontWeight.Bold, color = SuccessGreen)
+                                    if (isPerSpelMode) {
+                                        if (isBok) {
+                                            Text("💥 Bok (0)", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                                        } else if (geitenLimiet > 0 && score > 0) {
+                                            val verschil = geitenLimiet - score
+                                            Text(
+                                                if (verschil == 0) "$score 🐐 (exact!)" else "$score 🐐 (-$verschil)",
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (rank == 0) SuccessGreen else MaterialTheme.colorScheme.onSurface
+                                            )
+                                        } else {
+                                            Text("$score 🐐", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    } else {
+                                        Text("$score pnt", fontWeight = FontWeight.Bold, color = SuccessGreen)
+                                    }
                                 }
                             }
                         }

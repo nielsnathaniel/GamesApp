@@ -31,6 +31,10 @@ struct BokkenSchietenGameView: View {
     @State private var showRulesSheet: Bool = false
     @State private var showPuntenWijzigenSheet: Bool = false
 
+    private var isPerSpel: Bool {
+        doelRondes == 1
+    }
+
     init(spelers: [String], doelRondes: Int = 4) {
         self.spelers = spelers
         self.doelRondes = doelRondes
@@ -84,8 +88,10 @@ struct BokkenSchietenGameView: View {
                     Button(action: { showRulesSheet = true }) {
                         Label("Spelregels", systemImage: "questionmark.circle")
                     }
-                    Button(action: { showPuntenWijzigenSheet = true }) {
-                        Label("Tussenstand Wijzigen", systemImage: "pencil")
+                    if !isPerSpel {
+                        Button(action: { showPuntenWijzigenSheet = true }) {
+                            Label("Tussenstand Wijzigen", systemImage: "pencil")
+                        }
                     }
                     Button(role: .destructive, action: { showResetDialog = true }) {
                         Label("Spel Resetten", systemImage: "arrow.counterclockwise")
@@ -147,7 +153,7 @@ struct BokkenSchietenGameView: View {
         VStack(spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("RONDE \(huidigeRonde) VAN \(doelRondes)")
+                    Text(isPerSpel ? "LOS SPEL • DICHTST BIJ LIMIET WINT" : "RONDE \(huidigeRonde) VAN \(doelRondes)")
                         .font(.caption2)
                         .fontWeight(.bold)
                         .foregroundColor(.green)
@@ -309,10 +315,18 @@ struct BokkenSchietenGameView: View {
                             .fontWeight(.semibold)
                             .foregroundColor(.orange)
                     } else if geiten > 0 {
-                        Text("🟢 Binnen limiet (+\(geiten) pt)")
-                            .font(.caption)
-                            .fontWeight(.semibold)
-                            .foregroundColor(.green)
+                        if isPerSpel {
+                            let verschil = geitenLimiet - geiten
+                            Text(verschil == 0 ? "🎯 Exact op de limiet!" : "🟢 \(verschil) onder limiet")
+                                .font(.caption)
+                                .fontWeight(.semibold)
+                                .foregroundColor(.green)
+                        } else {
+                            Text("🟢 Binnen limiet (+\(geiten) pt)")
+                                .font(.caption)
+                                .fontWeight(.semibold)
+                                .foregroundColor(.green)
+                        }
                     } else {
                         Text("Nog geen geiten ingevoerd")
                             .font(.caption)
@@ -429,31 +443,67 @@ struct BokkenSchietenGameView: View {
     // MARK: - Tussenstand Section
     private var tussenstandSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Totale Stand")
+            Text(isPerSpel ? "Stand (dichtst bij limiet)" : "Totale Stand")
                 .font(.headline)
                 .padding(.horizontal)
 
             VStack(spacing: 6) {
-                let sortedIndices = spelers.indices.sorted { totaleScores[$0] > totaleScores[$1] }
+                let liveScores: [Int] = isPerSpel
+                    ? spelers.indices.map { i in
+                        let g = geitenDezeRonde[safe: i] ?? 0
+                        return (geitenLimiet > 0 && g <= geitenLimiet) ? g : 0
+                    }
+                    : totaleScores
+
+                let sortedIndices = spelers.indices.sorted { liveScores[$0] > liveScores[$1] }
                 ForEach(sortedIndices.indices, id: \.self) { rank in
                     let pIdx = sortedIndices[rank]
+                    let score = liveScores[safe: pIdx] ?? 0
+                    let geiten = geitenDezeRonde[safe: pIdx] ?? 0
+                    let isBok = isPerSpel && geitenLimiet > 0 && geiten > geitenLimiet
+
                     HStack {
                         Text("\(rank + 1).")
                             .font(.subheadline)
                             .fontWeight(.bold)
-                            .foregroundColor(rank == 0 ? .green : .secondary)
+                            .foregroundColor(rank == 0 && score > 0 ? .green : .secondary)
                             .frame(width: 24)
 
                         Text(spelers[safe: pIdx] ?? "")
                             .font(.subheadline)
                             .fontWeight(.semibold)
 
+                        if rank == 0 && score > 0 {
+                            Text("👑")
+                                .font(.caption)
+                        }
+
                         Spacer()
 
-                        Text("\(totaleScores[safe: pIdx] ?? 0) pt")
-                            .font(.headline)
-                            .fontWeight(.bold)
-                            .foregroundColor(rank == 0 ? .green : .primary)
+                        if isPerSpel {
+                            if isBok {
+                                Text("💥 Bok (0)")
+                                    .font(.subheadline)
+                                    .fontWeight(.bold)
+                                    .foregroundColor(.red)
+                            } else if geitenLimiet > 0 && score > 0 {
+                                let verschil = geitenLimiet - score
+                                Text(verschil == 0 ? "\(score) 🐐 (exact!)" : "\(score) 🐐 (-\(verschil))")
+                                    .font(.subheadline)
+                                    .fontWeight(.bold)
+                                    .foregroundColor(rank == 0 ? .green : .primary)
+                            } else {
+                                Text("\(score) 🐐")
+                                    .font(.subheadline)
+                                    .fontWeight(.bold)
+                                    .foregroundColor(.secondary)
+                            }
+                        } else {
+                            Text("\(score) pt")
+                                .font(.headline)
+                                .fontWeight(.bold)
+                                .foregroundColor(rank == 0 ? .green : .primary)
+                        }
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
@@ -511,11 +561,14 @@ struct BokkenSchietenGameView: View {
     }
 
     private func voltooiSpel() {
-        // Laatste ronde meetellen als nog niet toegevoegd
+        // Laatste ronde (of het enige spel) berekenen
         for i in 0..<spelers.count {
             let geiten = geitenDezeRonde[safe: i] ?? 0
-            if geiten <= geitenLimiet {
-                totaleScores[i] += geiten
+            let geldigeScore = (geitenLimiet > 0 && geiten <= geitenLimiet) ? geiten : 0
+            if isPerSpel {
+                totaleScores[i] = geldigeScore
+            } else {
+                totaleScores[i] += geldigeScore
             }
         }
 
@@ -560,7 +613,7 @@ struct BokkenSchietenGameView: View {
             gameName: "Bokken Schieten",
             playerNames: spelers,
             currentRound: huidigeRonde,
-            summary: "Ronde \(huidigeRonde)/\(doelRondes) • Limiet: \(geitenLimiet)",
+            summary: isPerSpel ? "Los spel • Limiet: \(geitenLimiet)" : "Ronde \(huidigeRonde)/\(doelRondes) • Limiet: \(geitenLimiet)",
             state: [
                 "huidigeRonde": "\(huidigeRonde)",
                 "doelRondes": "\(doelRondes)",
