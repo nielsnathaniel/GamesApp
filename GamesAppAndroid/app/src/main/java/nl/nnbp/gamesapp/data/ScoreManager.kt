@@ -601,7 +601,8 @@ class ScoreManager private constructor(private val context: Context) {
         val name = gameName.lowercase().trim()
         return name == "beverbende" || name == "balzakken" || name == "pig hole" ||
                 name == "pighole" || name == "quickstop" || name == "quick stop" ||
-                name == "fifty fifty" || name == "fiftyfifty"
+                name == "fifty fifty" || name == "fiftyfifty" ||
+                name == "valse motten" || name == "valsemotten"
     }
 
     fun matchesGameName(a: String, b: String): Boolean {

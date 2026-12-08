@@ -34,6 +34,7 @@ import nl.nnbp.gamesapp.ui.screens.games.tickettoride.TicketToRideScreen
 import nl.nnbp.gamesapp.ui.screens.games.keezen.KeezenScreen
 import nl.nnbp.gamesapp.ui.screens.games.bokkenschieten.BokkenSchietenScreen
 import nl.nnbp.gamesapp.ui.screens.games.saboteur.SaboteurScreen
+import nl.nnbp.gamesapp.ui.screens.games.valsemotten.ValseMottenScreen
 import nl.nnbp.gamesapp.ui.screens.settings.CloudSyncScreen
 import nl.nnbp.gamesapp.ui.screens.settings.GegevensbeheerScreen
 import nl.nnbp.gamesapp.ui.screens.settings.OpgeslagenSpelersScreen
@@ -210,6 +211,7 @@ fun GamesAppMainShell() {
                     GameType.KEEZEN -> KeezenScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                     GameType.BOKKEN_SCHIETEN -> BokkenSchietenScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                     GameType.SABOTEUR -> SaboteurScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
+                    GameType.VALSE_MOTTEN -> ValseMottenScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                 }
             }
         }

@@ -179,6 +179,15 @@ enum class GameType(
         maxPlayers = 10,
         description = "Verborgen rollenspel: graaf naar het goud of saboteer de mijn!",
         iconName = "handyman"
+    ),
+    VALSE_MOTTEN(
+        id = "Valse Motten",
+        displayName = "Valse Motten",
+        isLowestScoreWins = true,
+        minPlayers = 3,
+        maxPlayers = 6,
+        description = "Valsspelen is verplicht! Minste strafpunten wint, meeste minpunten verliest.",
+        iconName = "bug_report"
     );
 
     companion object {

@@ -47,7 +47,7 @@ struct GameRulesKnowledgeView: View {
     private let gameFilters = [
         "Alle", "Beverbende", "Balzakken", "Regenwormen", "Love Letter",
         "Ticket to Ride", "30 Seconds", "Cranium", "Qwixx", "Duizenden", "Pig Hole", "Jatten", "Keezen",
-        "Bokken Schieten", "Saboteur"
+        "Bokken Schieten", "Saboteur", "Valse Motten"
     ]
 
     private let disputes: [RuleDisputeItem] = [
@@ -253,6 +253,36 @@ struct GameRulesKnowledgeView: View {
             verdict: "4, 3 of 2 goudklompjes",
             verdictType: .rule,
             explanation: "Bij 1 saboteur krijgt deze 4 goudklompjes. Bij 2 of 3 saboteurs krijgt ieder 3 goudklompjes. Bij 4 saboteurs krijgt ieder 2 goudklompjes. De goudzoekers krijgen 0."
+        ),
+
+        // Valse Motten
+        RuleDisputeItem(
+            game: "Valse Motten",
+            question: "Mag je jouw allerlaatste handkaart door valsspelen wegmoffelen?",
+            verdict: "Nee, verboden!",
+            verdictType: .forbidden,
+            explanation: "De allerlaatste kaart uit je hand moet altijd eerlijk op de aflegstapel worden gespeeld (of via een actiekaart zoals Spin worden weggegeven). Je mag niet winnen door je laatste kaart stiekem te laten verdwijnen."
+        ),
+        RuleDisputeItem(
+            game: "Valse Motten",
+            question: "Mag je meerdere kaarten tegelijk laten verdwijnen?",
+            verdict: "Nee, maximaal 1 per keer",
+            verdictType: .forbidden,
+            explanation: "Je mag alleen één kaart per keer stiekem wegmoffelen, en de hand waarmee je je kaarten vasthoudt moet altijd zichtbaar boven tafel blijven."
+        ),
+        RuleDisputeItem(
+            game: "Valse Motten",
+            question: "Mag de speler met de Bewakingskever zelf valsspelen?",
+            verdict: "Nee, bewaker mag niet valsspelen",
+            verdictType: .forbidden,
+            explanation: "De Bewakingskever mag niet valsspelen, maar heeft wél één voordeel: hij of zij is de enige speler die een Valse Mot gewoon eerlijk op de aflegstapel mag leggen!"
+        ),
+        RuleDisputeItem(
+            game: "Valse Motten",
+            question: "Wat gebeurt er als de Bewakingskever iemand ten onrechte beschuldigt?",
+            verdict: "Bewaker pakt zelf 1 strafkaart",
+            verdictType: .rule,
+            explanation: "Roept de Bewakingskever 'Stop!' maar blijkt de beschuldigde speler helemaal niet te hebben valsgespeeld? Dan moet de Bewakingskever zelf 1 strafkaart van de trekstapel pakken en blijft hij/zij bewaker."
         )
     ]
 

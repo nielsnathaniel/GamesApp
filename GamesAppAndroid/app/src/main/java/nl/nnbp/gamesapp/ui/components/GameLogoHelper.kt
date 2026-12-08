@@ -39,6 +39,7 @@ fun getGameLogoResId(gameType: GameType): Int? {
         GameType.KEEZEN -> R.drawable.game_keezen
         GameType.BOKKEN_SCHIETEN -> R.drawable.game_bokkenschieten
         GameType.SABOTEUR -> R.drawable.game_saboteur
+        GameType.VALSE_MOTTEN -> R.drawable.game_valsemotten
         else -> null
     }
 }
@@ -62,6 +63,7 @@ fun getGameLogoResIdByName(name: String): Int? {
         norm.contains("keez") -> R.drawable.game_keezen
         norm.contains("bok") || norm.contains("geit") -> R.drawable.game_bokkenschieten
         norm.contains("sabot") || norm.contains("mijn") -> R.drawable.game_saboteur
+        norm.contains("mot") -> R.drawable.game_valsemotten
         else -> null
     }
 }

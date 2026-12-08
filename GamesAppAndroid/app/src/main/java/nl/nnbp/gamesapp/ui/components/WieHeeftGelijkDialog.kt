@@ -336,6 +336,35 @@ val AllDisputeFaqs: List<DisputeFaqItem> = listOf(
         verdict = "⚖️ 4, 3 OF 2 GOUDKLOMPJES",
         answer = "Bij 1 saboteur krijgt deze 4 goudklompjes. Bij 2 of 3 saboteurs krijgt ieder 3 goudklompjes. Bij 4 saboteurs krijgt ieder 2 goudklompjes. De goudzoekers krijgen 0.",
         isVerdictAllowed = null
+    ),
+    // Valse Motten
+    DisputeFaqItem(
+        gameName = "Valse Motten",
+        question = "Mag je jouw allerlaatste handkaart door valsspelen wegmoffelen?",
+        verdict = "❌ VERBODEN",
+        answer = "De allerlaatste kaart uit je hand moet altijd eerlijk op de aflegstapel worden gespeeld (of via een actiekaart zoals Spin worden weggegeven). Je mag niet winnen door je laatste kaart stiekem te laten verdwijnen.",
+        isVerdictAllowed = false
+    ),
+    DisputeFaqItem(
+        gameName = "Valse Motten",
+        question = "Mag je meerdere kaarten tegelijk laten verdwijnen?",
+        verdict = "❌ MAXIMAAL 1 PER KEER",
+        answer = "Je mag alleen één kaart per keer stiekem wegmoffelen, en de hand waarmee je je kaarten vasthoudt moet altijd zichtbaar boven tafel blijven.",
+        isVerdictAllowed = false
+    ),
+    DisputeFaqItem(
+        gameName = "Valse Motten",
+        question = "Mag de speler met de Bewakingskever zelf valsspelen?",
+        verdict = "❌ BEWAKER MAG NIET VALSSPELEN",
+        answer = "De Bewakingskever mag niet valsspelen, maar heeft wél één voordeel: hij of zij is de enige speler die een Valse Mot gewoon eerlijk op de aflegstapel mag leggen!",
+        isVerdictAllowed = false
+    ),
+    DisputeFaqItem(
+        gameName = "Valse Motten",
+        question = "Wat gebeurt er als de Bewakingskever iemand ten onrechte beschuldigt?",
+        verdict = "⚖️ BEWAKER PAKT 1 STRAFKAART",
+        answer = "Roept de Bewakingskever 'Stop!' maar blijkt de beschuldigde speler helemaal niet te hebben valsgespeeld? Dan moet de Bewakingskever zelf 1 strafkaart van de trekstapel pakken en blijft hij/zij bewaker.",
+        isVerdictAllowed = null
     )
 )
 
