@@ -1,9 +1,13 @@
 package nl.nnbp.gamesapp.ui.screens.games
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items as lazyListItems
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
@@ -27,10 +31,12 @@ import nl.nnbp.gamesapp.data.model.GameType
 import nl.nnbp.gamesapp.data.model.Player
 import nl.nnbp.gamesapp.ui.components.GameLogoImage
 import nl.nnbp.gamesapp.ui.components.GameLogoImageByName
+import nl.nnbp.gamesapp.ui.components.StartspelerKiezerDialog
 import nl.nnbp.gamesapp.ui.components.TafelschikkingDialog
 import nl.nnbp.gamesapp.ui.theme.AccentOrange
 import nl.nnbp.gamesapp.ui.theme.PrimaryBlue
 import nl.nnbp.gamesapp.ui.theme.RoyalPurple
+import nl.nnbp.gamesapp.ui.theme.SuccessGreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,10 +51,13 @@ fun GamesOverviewScreen(
     val playedGames by scoreManager.playedGames.collectAsState()
     val activeSession by activeGameManager.activeSession.collectAsState()
 
+    val uiPrefs = remember { context.getSharedPreferences("games_app_ui_prefs", Context.MODE_PRIVATE) }
+    var isListView by remember { mutableStateOf(uiPrefs.getBoolean("games_list_view", false)) }
     var sortOption by remember { mutableStateOf(GameSortOption.TOEGEVOEGD) }
     var showSortMenu by remember { mutableStateOf(false) }
     var showDiscardDraftDialog by remember { mutableStateOf(false) }
     var showTafelschikkingDialog by remember { mutableStateOf(false) }
+    var showStartspelerDialog by remember { mutableStateOf(false) }
     val savedPlayerNames by scoreManager.savedPlayerNames.collectAsState()
 
     val sortedGames = remember(sortOption, playedGames) {
@@ -76,6 +85,16 @@ fun GamesOverviewScreen(
                     )
                 },
                 actions = {
+                    IconButton(onClick = {
+                        isListView = !isListView
+                        uiPrefs.edit().putBoolean("games_list_view", isListView).apply()
+                    }) {
+                        Icon(
+                            imageVector = if (isListView) Icons.Default.GridView else Icons.Default.ViewList,
+                            contentDescription = if (isListView) "Tegelweergave" else "Lijstweergave"
+                        )
+                    }
+
                     Box {
                         IconButton(onClick = { showSortMenu = true }) {
                             Icon(
@@ -169,70 +188,89 @@ fun GamesOverviewScreen(
                 }
             }
 
-            // Tafelschikking Assistent Teaser Card
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .clickable { showTafelschikkingDialog = true },
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+            if (!isListView) {
+                // Normale tegelweergave (2 kolommen) + Tools onderaan als 2 brede tegels (breedte van 2 tegels naast elkaar)
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(AccentOrange.copy(alpha = 0.15f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("🎲", fontSize = 22.sp)
-                        }
-                        Column {
-                            Text(
-                                text = "Tafelschikking Assistent",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                            Text(
-                                text = "Wie zit waar? Draai & bepaal startspeler",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                            )
-                        }
+                    items(sortedGames) { game ->
+                        val playCount = playedGames.count { scoreManager.matchesGameName(it.gameName, game.displayName) }
+                        GameGridCard(
+                            game = game,
+                            playCount = playCount,
+                            onClick = { onGameSelected(game) }
+                        )
                     }
-                    Icon(
-                        imageVector = Icons.Default.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                    )
-                }
-            }
 
-            // Grid met spellen
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                items(sortedGames) { game ->
-                    val playCount = playedGames.count { scoreManager.matchesGameName(it.gameName, game.displayName) }
-                    GameGridCard(
-                        game = game,
-                        playCount = playCount,
-                        onClick = { onGameSelected(game) }
-                    )
+                    // Tools kopje onderaan (altijd volle breedte)
+                    item(span = { GridItemSpan(2) }) {
+                        ToolsSectionHeader(modifier = Modifier.padding(top = 8.dp))
+                    }
+
+                    // 2 langere/brede tegels onder elkaar (breedte van 2 tegels naast elkaar)
+                    item(span = { GridItemSpan(2) }) {
+                        ToolWideCard(
+                            emoji = "👆",
+                            title = "Wie begint?",
+                            subtitle = "Bepaal willekeurig de startspeler",
+                            badgeColor = AccentOrange,
+                            onClick = { showStartspelerDialog = true }
+                        )
+                    }
+
+                    item(span = { GridItemSpan(2) }) {
+                        ToolWideCard(
+                            emoji = "🎲",
+                            title = "Tafelschikking",
+                            subtitle = "Wie zit waar? Draai & bepaal startspeler",
+                            badgeColor = SuccessGreen,
+                            onClick = { showTafelschikkingDialog = true }
+                        )
+                    }
+                }
+            } else {
+                // Lijstweergave + Tools apart onderaan onder het kopje Tools
+                LazyColumn(
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    lazyListItems(sortedGames) { game ->
+                        val playCount = playedGames.count { scoreManager.matchesGameName(it.gameName, game.displayName) }
+                        GameListCard(
+                            game = game,
+                            playCount = playCount,
+                            onClick = { onGameSelected(game) }
+                        )
+                    }
+
+                    item {
+                        ToolsSectionHeader(modifier = Modifier.padding(top = 10.dp))
+                    }
+
+                    item {
+                        ToolListCard(
+                            emoji = "👆",
+                            title = "Wie begint?",
+                            subtitle = "Bepaal willekeurig de startspeler",
+                            badgeColor = AccentOrange,
+                            onClick = { showStartspelerDialog = true }
+                        )
+                    }
+
+                    item {
+                        ToolListCard(
+                            emoji = "🎲",
+                            title = "Tafelschikking",
+                            subtitle = "Wie zit waar? Draai & bepaal startspeler",
+                            badgeColor = SuccessGreen,
+                            onClick = { showTafelschikkingDialog = true }
+                        )
+                    }
                 }
             }
         }
@@ -258,6 +296,20 @@ fun GamesOverviewScreen(
                     Text("Annuleren")
                 }
             }
+        )
+    }
+
+    if (showStartspelerDialog) {
+        val savedTafel = scoreManager.getSavedTafelschikking()
+        val players = when {
+            savedTafel.isNotEmpty() -> savedTafel
+            savedPlayerNames.isNotEmpty() -> savedPlayerNames.take(8)
+            else -> listOf("Speler 1", "Speler 2", "Speler 3", "Speler 4")
+        }
+        StartspelerKiezerDialog(
+            players = players,
+            onDismiss = { showStartspelerDialog = false },
+            onStartspelerChosen = {}
         )
     }
 
@@ -361,6 +413,226 @@ fun GameGridCard(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun GameListCard(
+    game: GameType,
+    playCount: Int,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            GameLogoImage(gameType = game, size = 46.dp, cornerRadius = 10.dp)
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = game.displayName,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${game.minPlayers}-${game.maxPlayers} spelers • " +
+                            if (game.isLowestScoreWins) "Minste wint" else "Hoogste wint",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (playCount > 0) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = AccentOrange.copy(alpha = 0.15f)
+                ) {
+                    Text(
+                        text = "🔥 ${playCount}x",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AccentOrange
+                        ),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+            )
+        }
+    }
+}
+
+@Composable
+fun ToolsSectionHeader(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.Build,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = "Tools",
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
+fun ToolWideCard(
+    emoji: String,
+    title: String,
+    subtitle: String,
+    badgeColor: Color,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(badgeColor.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(emoji, fontSize = 26.sp)
+            }
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                    Surface(
+                        color = badgeColor,
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = "TOOL",
+                            color = Color.Black,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Black,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                )
+            }
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+            )
+        }
+    }
+}
+
+@Composable
+fun ToolListCard(
+    emoji: String,
+    title: String,
+    subtitle: String,
+    badgeColor: Color,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(badgeColor.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(emoji, fontSize = 22.sp)
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                )
+            }
+            Surface(
+                color = badgeColor,
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = "TOOL",
+                    color = Color.Black,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+            )
         }
     }
 }

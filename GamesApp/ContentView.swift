@@ -24,9 +24,24 @@ enum GameSortOption: String, CaseIterable, Identifiable {
     }
 }
 
+enum GameViewMode: String, CaseIterable, Identifiable {
+    case tegels = "Tegels"
+    case lijst = "Lijst"
+
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .tegels: return "square.grid.2x2"
+        case .lijst: return "list.bullet"
+        }
+    }
+}
+
 struct ContentView: View {
     @State private var selectedTab: Int = 0
     @AppStorage("game_sort_option") private var sortOption: GameSortOption = .toegevoegd
+    @AppStorage("game_view_mode") private var viewMode: GameViewMode = .tegels
     @ObservedObject private var scoreManager = ScoreManager.shared
     @ObservedObject private var activeGameManager = ActiveGameManager.shared
 
@@ -53,9 +68,12 @@ struct ContentView: View {
         ("Bokken Schieten", "BokkenSchieten"),
         ("Saboteur", "Saboteur"),
         ("Valse Motten", "ValseMotten"),
-        ("Lama Cadabra", "LamaCadabra"),
-        ("Wie begint?", "WieBegint"),
-        ("Tafelschikking", "Tafelschikking")
+        ("Lama Cadabra", "LamaCadabra")
+    ]
+
+    let tools: [(name: String, asset: String, subtitle: String)] = [
+        ("Wie begint?", "WieBegint", "Bepaal willekeurig de startspeler"),
+        ("Tafelschikking", "Tafelschikking", "Wie zit waar aan tafel?")
     ]
 
     private func playCount(for gameName: String) -> Int {
@@ -189,81 +207,138 @@ struct ContentView: View {
                         .padding(.top, 4)
                     }
 
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 2), spacing: 20) {
-                        ForEach(sortedGames, id: \.0) { game in
-                            NavigationLink(destination: destinationView(for: game.0)) {
-                                VStack(spacing: 8) {
-                                    ZStack(alignment: .topTrailing) {
-                                        gameIcon(for: game.0, assetName: game.1)
+                    if viewMode == .tegels {
+                        // Tegelweergave (2 kolommen voor spellen)
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 2), spacing: 20) {
+                            ForEach(sortedGames, id: \.0) { game in
+                                NavigationLink(destination: destinationView(for: game.0)) {
+                                    VStack(spacing: 8) {
+                                        ZStack(alignment: .topTrailing) {
+                                            gameIcon(for: game.0, assetName: game.1)
 
-                                        if game.0 == "Wie begint?" || game.0 == "Tafelschikking" {
-                                            HStack(spacing: 3) {
-                                                Image(systemName: "sparkles")
-                                                    .font(.system(size: 8))
-                                                Text("TOOL")
-                                                    .font(.system(size: 9, weight: .black))
+                                            if sortOption == .populair {
+                                                let count = playCount(for: game.0)
+                                                HStack(spacing: 2) {
+                                                    Image(systemName: "flame.fill")
+                                                        .font(.system(size: 8))
+                                                    Text("\(count)x")
+                                                        .font(.system(size: 10, weight: .bold))
+                                                }
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 3)
+                                                .background(count > 0 ? Color.orange : Color.gray.opacity(0.5))
+                                                .foregroundColor(.white)
+                                                .clipShape(Capsule())
+                                                .offset(x: 10, y: -6)
                                             }
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 3)
-                                            .background(game.0 == "Tafelschikking" ? Color.green : Color.yellow)
-                                            .foregroundColor(.black)
-                                            .clipShape(Capsule())
-                                            .offset(x: 10, y: -6)
-                                        } else if sortOption == .populair {
+                                        }
+
+                                        VStack(spacing: 2) {
+                                            Text(game.0)
+                                                .font(.headline)
+                                                .foregroundColor(.primary)
+
+                                            if sortOption == .populair {
+                                                let count = playCount(for: game.0)
+                                                Text(count == 1 ? "1x gespeeld" : "\(count)x gespeeld")
+                                                    .font(.caption2)
+                                                    .foregroundColor(.secondary)
+                                            }
+                                        }
+                                        .padding(.top, 2)
+                                    }
+                                    .padding()
+                                    .frame(maxWidth: .infinity)
+                                    .background(Color(UIColor.secondarySystemBackground))
+                                    .cornerRadius(14)
+                                    .shadow(color: .black.opacity(0.08), radius: 5, x: 0, y: 4)
+                                }
+                            }
+                        }
+                        .padding(.horizontal)
+
+                        // Tools sectie altijd onderaan: 2 brede tegels (breedte van 2 tegels naast elkaar)
+                        toolsWideSection
+                    } else {
+                        // Lijstweergave voor spellen
+                        VStack(spacing: 10) {
+                            ForEach(sortedGames, id: \.0) { game in
+                                NavigationLink(destination: destinationView(for: game.0)) {
+                                    HStack(spacing: 14) {
+                                        gameIcon(for: game.0, assetName: game.1, size: 46)
+
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(game.0)
+                                                .font(.headline)
+                                                .foregroundColor(.primary)
+
+                                            let count = playCount(for: game.0)
+                                            if count > 0 || sortOption == .populair {
+                                                Text(count == 1 ? "1x gespeeld" : "\(count)x gespeeld")
+                                                    .font(.caption)
+                                                    .foregroundColor(.secondary)
+                                            }
+                                        }
+
+                                        Spacer()
+
+                                        if sortOption == .populair {
                                             let count = playCount(for: game.0)
                                             HStack(spacing: 2) {
                                                 Image(systemName: "flame.fill")
-                                                    .font(.system(size: 8))
+                                                    .font(.system(size: 9))
                                                 Text("\(count)x")
-                                                    .font(.system(size: 10, weight: .bold))
+                                                    .font(.caption2)
+                                                    .fontWeight(.bold)
                                             }
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 3)
-                                            .background(count > 0 ? Color.orange : Color.gray.opacity(0.5))
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 4)
+                                            .background(count > 0 ? Color.orange : Color.gray.opacity(0.45))
                                             .foregroundColor(.white)
                                             .clipShape(Capsule())
-                                            .offset(x: 10, y: -6)
                                         }
-                                    }
 
-                                    VStack(spacing: 2) {
-                                        Text(game.0)
-                                            .font(.headline)
-                                            .foregroundColor(.primary)
-
-                                        if game.0 == "Wie begint?" {
-                                            Text("Startspeler")
-                                                .font(.caption2)
-                                                .foregroundColor(.secondary)
-                                        } else if game.0 == "Tafelschikking" {
-                                            Text("Wie zit waar?")
-                                                .font(.caption2)
-                                                .foregroundColor(.secondary)
-                                        } else if sortOption == .populair {
-                                            let count = playCount(for: game.0)
-                                            Text(count == 1 ? "1x gespeeld" : "\(count)x gespeeld")
-                                                .font(.caption2)
-                                                .foregroundColor(.secondary)
-                                        }
+                                        Image(systemName: "chevron.right")
+                                            .font(.caption)
+                                            .fontWeight(.semibold)
+                                            .foregroundColor(.secondary)
                                     }
-                                    .padding(.top, 2)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 10)
+                                    .background(Color(UIColor.secondarySystemBackground))
+                                    .cornerRadius(12)
                                 }
-                                .padding()
-                                .frame(maxWidth: .infinity)
-                                .background(Color(UIColor.secondarySystemBackground))
-                                .cornerRadius(14)
-                                .shadow(color: .black.opacity(0.08), radius: 5, x: 0, y: 4)
                             }
                         }
+                        .padding(.horizontal)
+
+                        // Aparte Tools sectie onderaan in lijstweergave
+                        toolsListSection
                     }
-                    .padding(.horizontal)
                 }
                 .padding(.vertical, 4)
+                .padding(.bottom, 16)
             }
             .navigationTitle("Spellen")
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    filterSortMenu
+                    HStack(spacing: 4) {
+                        Button(action: {
+                            HapticManager.shared.light()
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                viewMode = (viewMode == .tegels) ? .lijst : .tegels
+                            }
+                        }) {
+                            Image(systemName: viewMode == .tegels ? "list.bullet" : "square.grid.2x2")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundColor(.primary)
+                                .frame(width: 34, height: 34)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel(viewMode == .tegels ? "Schakel naar lijstweergave" : "Schakel naar tegelweergave")
+
+                        filterSortMenu
+                    }
                 }
             }
             .confirmationDialog(
@@ -286,10 +361,142 @@ struct ContentView: View {
         }
     }
 
+    // MARK: - Tools Secties (Altijd Onderaan)
+
+    /// In de normale tegelweergave: 2 brede tegels (volledige breedte van 2 tegels naast elkaar)
+    private var toolsWideSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                Image(systemName: "wrench.and.screwdriver.fill")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                Text("Tools")
+                    .font(.title3)
+                    .fontWeight(.bold)
+                    .foregroundColor(.primary)
+            }
+            .padding(.top, 6)
+
+            VStack(spacing: 14) {
+                ForEach(tools, id: \.name) { tool in
+                    NavigationLink(destination: destinationView(for: tool.name)) {
+                        HStack(spacing: 16) {
+                            gameIcon(for: tool.name, assetName: tool.asset, size: 60)
+
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(spacing: 6) {
+                                    Text(tool.name)
+                                        .font(.headline)
+                                        .foregroundColor(.primary)
+
+                                    HStack(spacing: 3) {
+                                        Image(systemName: "sparkles")
+                                            .font(.system(size: 8))
+                                        Text("TOOL")
+                                            .font(.system(size: 9, weight: .black))
+                                    }
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(tool.name == "Tafelschikking" ? Color.green : Color.yellow)
+                                    .foregroundColor(.black)
+                                    .clipShape(Capsule())
+                                }
+
+                                Text(tool.subtitle)
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+
+                            Spacer()
+
+                            Image(systemName: "chevron.right")
+                                .font(.subheadline)
+                                .fontWeight(.semibold)
+                                .foregroundColor(.secondary)
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity)
+                        .background(Color(UIColor.secondarySystemBackground))
+                        .cornerRadius(14)
+                        .shadow(color: .black.opacity(0.08), radius: 5, x: 0, y: 4)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal)
+    }
+
+    /// In de lijstweergave: apart onder het kopje Tools
+    private var toolsListSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "wrench.and.screwdriver.fill")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                Text("Tools")
+                    .font(.headline)
+                    .foregroundColor(.secondary)
+            }
+            .padding(.top, 8)
+
+            VStack(spacing: 10) {
+                ForEach(tools, id: \.name) { tool in
+                    NavigationLink(destination: destinationView(for: tool.name)) {
+                        HStack(spacing: 14) {
+                            gameIcon(for: tool.name, assetName: tool.asset, size: 46)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(tool.name)
+                                    .font(.headline)
+                                    .foregroundColor(.primary)
+                                Text(tool.subtitle)
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+
+                            Spacer()
+
+                            HStack(spacing: 3) {
+                                Image(systemName: "sparkles")
+                                    .font(.system(size: 8))
+                                Text("TOOL")
+                                    .font(.system(size: 9, weight: .black))
+                            }
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(tool.name == "Tafelschikking" ? Color.green : Color.yellow)
+                            .foregroundColor(.black)
+                            .clipShape(Capsule())
+
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .fontWeight(.semibold)
+                                .foregroundColor(.secondary)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .background(Color(UIColor.secondarySystemBackground))
+                        .cornerRadius(12)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal)
+    }
+
     // MARK: - Filter / Sorteer Knop Rechtsboven
 
     private var filterSortMenu: some View {
         Menu {
+            Picker("Weergave", selection: $viewMode) {
+                ForEach(GameViewMode.allCases) { mode in
+                    Label(mode.rawValue, systemImage: mode.icon)
+                        .tag(mode)
+                }
+            }
+
+            Divider()
+
             Picker("Sorteer spellen", selection: $sortOption) {
                 ForEach(GameSortOption.allCases) { option in
                     Label(option.rawValue, systemImage: option.icon)
@@ -339,10 +546,13 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private func gameIcon(for gameName: String, assetName: String) -> some View {
+    private func gameIcon(for gameName: String, assetName: String, size: CGFloat = 80) -> some View {
+        let cornerRadius: CGFloat = size <= 50 ? 10 : 14
+        let symbolFontSize: CGFloat = size * 0.45
+
         if gameName == "Wie begint?" {
             ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .fill(
                         LinearGradient(
                             colors: [Color.yellow.opacity(0.25), Color.orange.opacity(0.25)],
@@ -350,18 +560,18 @@ struct ContentView: View {
                             endPoint: .bottomTrailing
                         )
                     )
-                    .frame(width: 80, height: 80)
+                    .frame(width: size, height: size)
 
                 Image(systemName: "hand.tap.fill")
-                    .font(.system(size: 38))
+                    .font(.system(size: symbolFontSize))
                     .foregroundColor(.yellow)
             }
-            .frame(width: 80, height: 80)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .shadow(color: .black.opacity(0.08), radius: 4, x: 0, y: 2)
         } else if gameName == "Tafelschikking" {
             ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .fill(
                         LinearGradient(
                             colors: [Color.green.opacity(0.3), Color.teal.opacity(0.25)],
@@ -369,37 +579,37 @@ struct ContentView: View {
                             endPoint: .bottomTrailing
                         )
                     )
-                    .frame(width: 80, height: 80)
+                    .frame(width: size, height: size)
 
                 Image(systemName: "person.3.sequence.fill")
-                    .font(.system(size: 34))
+                    .font(.system(size: symbolFontSize * 0.9))
                     .foregroundColor(.green)
             }
-            .frame(width: 80, height: 80)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .shadow(color: .black.opacity(0.08), radius: 4, x: 0, y: 2)
         } else if let actualName = resolveImageName(for: assetName) {
             ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .fill(Color(UIColor.secondarySystemGroupedBackground))
 
                 Image(actualName)
                     .resizable()
                     .scaledToFit()
-                    .frame(maxWidth: 80, maxHeight: 80)
+                    .frame(maxWidth: size, maxHeight: size)
             }
-            .frame(width: 80, height: 80)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .shadow(color: .black.opacity(0.08), radius: 4, x: 0, y: 2)
         } else {
             // Aantrekkelijke SF Symbol fallback voor games zonder asset image
             ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .fill(gameIconColor(for: gameName).opacity(0.15))
-                    .frame(width: 80, height: 80)
+                    .frame(width: size, height: size)
 
                 Image(systemName: gameIconSymbol(for: gameName))
-                    .font(.system(size: 38))
+                    .font(.system(size: symbolFontSize))
                     .foregroundColor(gameIconColor(for: gameName))
             }
         }
