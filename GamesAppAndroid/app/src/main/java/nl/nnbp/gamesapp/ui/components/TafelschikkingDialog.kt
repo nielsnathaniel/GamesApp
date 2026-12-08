@@ -3,9 +3,12 @@ package nl.nnbp.gamesapp.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,10 +26,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import nl.nnbp.gamesapp.data.ScoreManager
 import nl.nnbp.gamesapp.data.model.Player
@@ -35,6 +43,7 @@ import nl.nnbp.gamesapp.ui.theme.CardBackground
 import nl.nnbp.gamesapp.ui.theme.PrimaryBlue
 import nl.nnbp.gamesapp.ui.theme.SurfaceDark
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TafelschikkingDialog(
     players: List<Player> = emptyList(),
@@ -68,6 +77,14 @@ fun TafelschikkingDialog(
     var showSaveToast by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
     var newPlayerName by remember { mutableStateOf("") }
+    var playerPendingDelete by remember { mutableStateOf<Player?>(null) }
+
+    // Drag-naar-prullenmand state
+    var draggedPlayerName by remember { mutableStateOf<String?>(null) }
+    var dragOffsetY by remember { mutableStateOf(0f) }
+    val density = LocalDensity.current
+    val trashThresholdPx = with(density) { 56.dp.toPx() }
+    val isHoveringTrash = draggedPlayerName != null && dragOffsetY > trashThresholdPx
 
     LaunchedEffect(showSaveToast) {
         if (showSaveToast) {
@@ -80,6 +97,15 @@ fun TafelschikkingDialog(
         scoreManager.saveTafelschikking(orderedPlayers.map { it.name })
         if (notify) {
             showSaveToast = true
+        }
+    }
+
+    fun removePlayerAtTable(name: String) {
+        val mutable = orderedPlayers.toMutableList()
+        val removed = mutable.removeAll { it.name.equals(name, ignoreCase = true) }
+        if (removed) {
+            orderedPlayers = mutable
+            persistTafelschikking(notify = false)
         }
     }
 
@@ -354,27 +380,81 @@ fun TafelschikkingDialog(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Lijst met spelers om positie handmatig omhoog/omlaag te verplaatsen
+                // Lijst met spelers: ingedrukt houden, slepen naar beneden (prullenmand) of prullenmand-icoon om te verwijderen
+                Text(
+                    text = "Houd ingedrukt of sleep een speler omlaag om te verwijderen",
+                    color = Color.White.copy(alpha = 0.55f),
+                    fontSize = 10.sp,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 220.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    itemsIndexed(orderedPlayers) { index, player ->
+                    itemsIndexed(orderedPlayers, key = { _, p -> p.name }) { index, player ->
                         val isStarter = index == 0
                         val playerColor = Color(player.colorHex)
+                        val isDraggingThis = draggedPlayerName == player.name
+                        val isDraggingThisToTrash = isDraggingThis && isHoveringTrash
 
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .zIndex(if (isDraggingThis) 10f else 0f)
+                                .offset { IntOffset(0, if (isDraggingThis) dragOffsetY.roundToInt().coerceAtLeast(0) else 0) }
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (isStarter) PrimaryBlue.copy(alpha = 0.15f) else CardBackground)
+                                .background(
+                                    when {
+                                        isDraggingThisToTrash -> Color(0xFFE53935).copy(alpha = 0.35f)
+                                        isStarter -> PrimaryBlue.copy(alpha = 0.15f)
+                                        else -> CardBackground
+                                    }
+                                )
                                 .border(
-                                    width = if (isStarter) 1.5.dp else 1.dp,
-                                    color = if (isStarter) PrimaryBlue else Color.White.copy(alpha = 0.08f),
+                                    width = if (isDraggingThisToTrash || isStarter) 1.5.dp else 1.dp,
+                                    color = when {
+                                        isDraggingThisToTrash -> Color(0xFFE53935)
+                                        isStarter -> PrimaryBlue
+                                        else -> Color.White.copy(alpha = 0.08f)
+                                    },
                                     shape = RoundedCornerShape(12.dp)
                                 )
+                                .combinedClickable(
+                                    onClick = {},
+                                    onLongClick = {
+                                        playerPendingDelete = player
+                                    }
+                                )
+                                .pointerInput(player.name) {
+                                    detectVerticalDragGestures(
+                                        onDragStart = {
+                                            draggedPlayerName = player.name
+                                            dragOffsetY = 0f
+                                        },
+                                        onDragEnd = {
+                                            val shouldDelete = dragOffsetY > trashThresholdPx
+                                            val nameToDelete = draggedPlayerName
+                                            draggedPlayerName = null
+                                            dragOffsetY = 0f
+                                            if (shouldDelete && nameToDelete != null) {
+                                                removePlayerAtTable(nameToDelete)
+                                            }
+                                        },
+                                        onDragCancel = {
+                                            draggedPlayerName = null
+                                            dragOffsetY = 0f
+                                        },
+                                        onVerticalDrag = { change, dragAmount ->
+                                            if (dragAmount > 0f || dragOffsetY > 0f) {
+                                                change.consume()
+                                                dragOffsetY = (dragOffsetY + dragAmount).coerceAtLeast(0f)
+                                            }
+                                        }
+                                    )
+                                }
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -475,28 +555,100 @@ fun TafelschikkingDialog(
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
+
+                            IconButton(
+                                onClick = { removePlayerAtTable(player.name) },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.DeleteOutline,
+                                    contentDescription = "Verwijder speler",
+                                    tint = Color(0xFFEF5350),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                Button(
-                    onClick = {
-                        persistTafelschikking(notify = false)
-                        onApplyOrder(orderedPlayers)
-                        onDismiss()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
-                ) {
-                    Icon(Icons.Default.Check, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Tafelschikking Toepassen (${orderedPlayers.size} spelers)", fontWeight = FontWeight.Bold)
+                // Prullenmand drop-zone tijdens slepen omlaag, anders Toepassen-knop
+                if (draggedPlayerName != null) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isHoveringTrash) Color(0xFFE53935) else Color(0xFFE53935).copy(alpha = 0.25f),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.5.dp,
+                            if (isHoveringTrash) Color.White else Color(0xFFE53935)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 14.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = "Prullenmand",
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (isHoveringTrash) "Loslaten om te verwijderen" else "Sleep verder omlaag om te verwijderen",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            persistTafelschikking(notify = false)
+                            onApplyOrder(orderedPlayers)
+                            onDismiss()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
+                    ) {
+                        Icon(Icons.Default.Check, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Tafelschikking Toepassen (${orderedPlayers.size} spelers)", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
+    }
+
+    if (playerPendingDelete != null) {
+        val target = playerPendingDelete!!
+        AlertDialog(
+            onDismissRequest = { playerPendingDelete = null },
+            title = { Text("Speler verwijderen?") },
+            text = { Text("Wil je ${target.name} van de tafelschikking verwijderen?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        removePlayerAtTable(target.name)
+                        playerPendingDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935))
+                ) {
+                    Text("Verwijder")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { playerPendingDelete = null }) {
+                    Text("Annuleren")
+                }
+            }
+        )
     }
 
     if (showAddDialog) {

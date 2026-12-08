@@ -21,6 +21,11 @@ struct TafelschikkingView: View {
     @State private var draggedPlayerIndex: Int? = nil
     @State private var dragOffset: CGSize = .zero
     @State private var hoverTargetIndex: Int? = nil
+    @State private var isHoveringTrash: Bool = false
+
+    // Long-press Delete State
+    @State private var longPressedPlayerIndex: Int? = nil
+    @State private var showDeletePlayerDialog: Bool = false
 
     var body: some View {
         NavigationStack {
@@ -122,9 +127,21 @@ struct TafelschikkingView: View {
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
+                    .zIndex(draggedPlayerIndex != nil ? 10 : 1)
 
-                    // Bedieningsknoppen onderaan
-                    controlButtons
+                    // Bedieningsknoppen onderaan (of Prullenmand drop-zone tijdens slepen)
+                    ZStack {
+                        controlButtons
+                            .opacity(draggedPlayerIndex != nil ? 0.15 : 1.0)
+                            .allowsHitTesting(draggedPlayerIndex == nil)
+
+                        if draggedPlayerIndex != nil {
+                            trashDropZone
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                        }
+                    }
+                    .zIndex(5)
+                    .animation(.spring(response: 0.25, dampingFraction: 0.8), value: draggedPlayerIndex != nil)
                 }
                 .padding(.vertical, 8)
             }
@@ -207,6 +224,28 @@ struct TafelschikkingView: View {
             .sheet(isPresented: $showReorderSheet) {
                 reorderSheet
             }
+            .confirmationDialog(
+                longPressedPlayerName.map { "\($0) van tafel verwijderen?" } ?? "Speler verwijderen?",
+                isPresented: $showDeletePlayerDialog,
+                titleVisibility: .visible
+            ) {
+                if let idx = longPressedPlayerIndex, seatedPlayers.indices.contains(idx) {
+                    let naam = seatedPlayers[idx]
+                    Button("Verwijder \(naam) van tafel", role: .destructive) {
+                        removePlayer(at: idx)
+                        longPressedPlayerIndex = nil
+                    }
+                    if seatedPlayers.count >= 2 {
+                        Button("Wissel van stoel") {
+                            selectedSwapIndex = idx
+                            longPressedPlayerIndex = nil
+                        }
+                    }
+                }
+                Button("Annuleren", role: .cancel) {
+                    longPressedPlayerIndex = nil
+                }
+            }
             .onAppear {
                 loadInitialPlayers()
             }
@@ -243,7 +282,7 @@ struct TafelschikkingView: View {
                             .font(.headline)
                             .foregroundColor(.white)
                     }
-                    Text(seatedPlayers.count < 2 ? "Voeg minimaal 2 spelers toe aan de tafel" : "Sleep een speler naar een andere stoel om te wisselen")
+                    Text(seatedPlayers.count < 2 ? "Voeg minimaal 2 spelers toe aan de tafel" : "Sleep om te wisselen • Sleep omlaag of houd ingedrukt om te verwijderen")
                         .font(.caption2)
                         .foregroundColor(.white.opacity(0.7))
                 }
@@ -380,8 +419,14 @@ struct TafelschikkingView: View {
                         startPlayerIndex = nil
                         saveTafelschikking(notify: false)
                     }
+                    .onDelete { offsets in
+                        seatedPlayers.remove(atOffsets: offsets)
+                        startPlayerIndex = nil
+                        scoreManager.saveTafelschikking(seatedPlayers)
+                        onApplyOrder?(seatedPlayers)
+                    }
                 } footer: {
-                    Text("Sleep de hendels rechts om de zitplaatsen met de klok mee te herschikken.")
+                    Text("Sleep de hendels rechts om te herschikken of veeg naar links om een speler van tafel te verwijderen.")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -464,6 +509,7 @@ struct TafelschikkingView: View {
         let isSelectedForSwap = selectedSwapIndex == index
         let isDraggingThis = draggedPlayerIndex == index
         let isHoverTarget = hoverTargetIndex == index
+        let isDraggingToTrash = isDraggingThis && isHoveringTrash
 
         let currentX = isDraggingThis ? (baseX + dragOffset.width) : baseX
         let currentY = isDraggingThis ? (baseY + dragOffset.height) : baseY
@@ -474,18 +520,26 @@ struct TafelschikkingView: View {
                     .overlay(
                         Circle()
                             .stroke(
-                                isDraggingThis ? Color.green : (isHoverTarget ? Color.cyan : (isStartPlayer ? Color.yellow : (isSelectedForSwap ? Color.cyan : Color.white.opacity(0.4)))),
+                                isDraggingToTrash ? Color.red : (isDraggingThis ? Color.green : (isHoverTarget ? Color.cyan : (isStartPlayer ? Color.yellow : (isSelectedForSwap ? Color.cyan : Color.white.opacity(0.4))))),
                                 lineWidth: (isDraggingThis || isHoverTarget) ? 4.0 : (isStartPlayer ? 3.5 : (isSelectedForSwap ? 3 : 1.5))
                             )
                     )
-                    .scaleEffect(isDraggingThis ? 1.25 : (isHoverTarget ? 1.15 : 1.0))
+                    .scaleEffect(isDraggingToTrash ? 0.92 : (isDraggingThis ? 1.25 : (isHoverTarget ? 1.15 : 1.0)))
                     .shadow(
-                        color: isDraggingThis ? Color.green.opacity(0.9) : (isHoverTarget ? Color.cyan.opacity(0.9) : (isStartPlayer ? Color.yellow.opacity(0.8) : Color.black.opacity(0.3))),
+                        color: isDraggingToTrash ? Color.red.opacity(0.95) : (isDraggingThis ? Color.green.opacity(0.9) : (isHoverTarget ? Color.cyan.opacity(0.9) : (isStartPlayer ? Color.yellow.opacity(0.8) : Color.black.opacity(0.3)))),
                         radius: isDraggingThis ? 14 : (isHoverTarget ? 10 : (isStartPlayer ? 8 : 3))
                     )
 
-                // Beurtvolgorde badge (bijv. 👑 1e, 2e, 3e...)
-                if let turn = turnOrder {
+                if isDraggingToTrash {
+                    Image(systemName: "trash.fill")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(.white)
+                        .padding(5)
+                        .background(Color.red)
+                        .clipShape(Circle())
+                        .offset(x: 8, y: -4)
+                } else if let turn = turnOrder {
+                    // Beurtvolgorde badge (bijv. 👑 1e, 2e, 3e...)
                     Text(turn)
                         .font(.system(size: 10, weight: .bold))
                         .foregroundColor(isStartPlayer ? .black : .white)
@@ -497,30 +551,77 @@ struct TafelschikkingView: View {
                 }
             }
 
-            // Naam en wisselknop
-            Text(isHoverTarget ? "Wissel" : player)
+            // Naam en wissel-/verwijderlabel
+            Text(isDraggingToTrash ? "Verwijderen" : (isHoverTarget ? "Wissel" : player))
                 .font(.system(size: 11, weight: .bold))
-                .foregroundColor(isHoverTarget ? .cyan : .white)
+                .foregroundColor(isDraggingToTrash ? .white : (isHoverTarget ? .cyan : .white))
                 .lineLimit(1)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2)
-                .background(isHoverTarget ? Color.cyan.opacity(0.35) : Color.black.opacity(0.6))
+                .background(isDraggingToTrash ? Color.red.opacity(0.85) : (isHoverTarget ? Color.cyan.opacity(0.35) : Color.black.opacity(0.6)))
                 .clipShape(Capsule())
         }
         .offset(x: currentX, y: currentY)
         .zIndex(isDraggingThis ? 100 : (isHoverTarget ? 50 : 1))
-        .gesture(
-            DragGesture(minimumDistance: 3, coordinateSpace: .global)
-                .onChanged { gesture in
-                    handleDragChanged(index: index, translation: gesture.translation, radius: radius, total: total)
-                }
-                .onEnded { gesture in
-                    handleDragEnded(index: index)
-                }
-        )
         .onTapGesture {
             handleSeatTap(index: index)
         }
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.45, maximumDistance: 10)
+                .onEnded { _ in
+                    guard !isSpinning, draggedPlayerIndex == nil else { return }
+                    HapticManager.shared.medium()
+                    selectedSwapIndex = nil
+                    longPressedPlayerIndex = index
+                    showDeletePlayerDialog = true
+                }
+        )
+        .highPriorityGesture(
+            DragGesture(minimumDistance: 10, coordinateSpace: .global)
+                .onChanged { gesture in
+                    handleDragChanged(index: index, translation: gesture.translation, radius: radius, total: total)
+                }
+                .onEnded { _ in
+                    handleDragEnded(index: index)
+                }
+        )
+    }
+
+    private var longPressedPlayerName: String? {
+        guard let idx = longPressedPlayerIndex, seatedPlayers.indices.contains(idx) else { return nil }
+        return seatedPlayers[idx]
+    }
+
+    // MARK: - Trash Drop Zone (zichtbaar bij omlaag slepen)
+    private var trashDropZone: some View {
+        VStack(spacing: 8) {
+            ZStack {
+                Circle()
+                    .fill(isHoveringTrash ? Color.red : Color.red.opacity(0.25))
+                    .frame(width: isHoveringTrash ? 74 : 60, height: isHoveringTrash ? 74 : 60)
+                    .overlay(
+                        Circle()
+                            .stroke(isHoveringTrash ? Color.white : Color.red.opacity(0.8), lineWidth: isHoveringTrash ? 3 : 2)
+                    )
+                    .shadow(color: Color.red.opacity(isHoveringTrash ? 0.8 : 0.3), radius: isHoveringTrash ? 16 : 6)
+
+                Image(systemName: isHoveringTrash ? "trash.fill" : "trash")
+                    .font(.system(size: isHoveringTrash ? 30 : 24, weight: .bold))
+                    .foregroundColor(.white)
+            }
+
+            Text(isHoveringTrash ? "Loslaten om te verwijderen" : "Sleep naar beneden om te verwijderen")
+                .font(.caption)
+                .fontWeight(.bold)
+                .foregroundColor(isHoveringTrash ? .red : .white.opacity(0.85))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+                .background(Color.black.opacity(0.55))
+                .clipShape(Capsule())
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+        .animation(.spring(response: 0.25, dampingFraction: 0.75), value: isHoveringTrash)
     }
 
     // MARK: - Turn Order Calculation
@@ -554,14 +655,27 @@ struct TafelschikkingView: View {
     private var controlButtons: some View {
         VStack(spacing: 10) {
             if let swapIdx = selectedSwapIndex, seatedPlayers.indices.contains(swapIdx) {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Image(systemName: "arrow.left.arrow.right")
                         .foregroundColor(.cyan)
-                    Text("Tik op een andere stoel om te wisselen met \(seatedPlayers[swapIdx])")
+                    Text("Wissel \(seatedPlayers[swapIdx]) of:")
                         .font(.caption)
                         .foregroundColor(.cyan)
+                        .lineLimit(1)
                     Spacer()
-                    Button("Annuleren") { selectedSwapIndex = nil }
+                    Button(role: .destructive, action: {
+                        removePlayer(at: swapIdx)
+                    }) {
+                        Label("Verwijder", systemImage: "trash.fill")
+                            .font(.caption)
+                            .fontWeight(.bold)
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Color.red)
+                            .clipShape(Capsule())
+                    }
+                    Button("Annuleer") { selectedSwapIndex = nil }
                         .font(.caption)
                         .foregroundColor(.white.opacity(0.7))
                 }
@@ -707,9 +821,33 @@ struct TafelschikkingView: View {
         }
     }
 
+    private func removePlayer(at index: Int) {
+        guard seatedPlayers.indices.contains(index) else { return }
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+            seatedPlayers.remove(at: index)
+            if let start = startPlayerIndex {
+                if start == index {
+                    startPlayerIndex = nil
+                } else if start > index {
+                    startPlayerIndex = start - 1
+                }
+            }
+            if let swap = selectedSwapIndex {
+                if swap == index {
+                    selectedSwapIndex = nil
+                } else if swap > index {
+                    selectedSwapIndex = swap - 1
+                }
+            }
+        }
+        HapticManager.shared.warning()
+        scoreManager.saveTafelschikking(seatedPlayers)
+        onApplyOrder?(seatedPlayers)
+    }
+
     // MARK: - Drag Gesture Handling
     private func handleDragChanged(index: Int, translation: CGSize, radius: CGFloat, total: Int) {
-        guard !isSpinning, total >= 2 else { return }
+        guard !isSpinning, !showDeletePlayerDialog, total >= 1 else { return }
         if draggedPlayerIndex == nil {
             draggedPlayerIndex = index
             selectedSwapIndex = nil
@@ -722,18 +860,33 @@ struct TafelschikkingView: View {
         let fingerX = (radius * cos(originalAngle)) + translation.width
         let fingerY = (radius * sin(originalAngle)) + translation.height
 
-        // Zoek de dichtstbijzijnde andere stoel
+        // Controleer of speler naar beneden richting de prullenmand wordt gesleept
+        let overTrash = (fingerY > radius + 16) && (translation.height > 18)
+        if overTrash {
+            if !isHoveringTrash {
+                isHoveringTrash = true
+                hoverTargetIndex = nil
+                HapticManager.shared.medium()
+            }
+            return
+        } else if isHoveringTrash {
+            isHoveringTrash = false
+        }
+
+        // Zoek de dichtstbijzijnde andere stoel om mee te wisselen
         var closestIdx: Int? = nil
         var minDistance: CGFloat = 85.0 // Ruime magnetische radius voor soepel oppikken
 
-        for j in 0..<total where j != index {
-            let jAngle = (2.0 * Double.pi * Double(j) / Double(total)) - (Double.pi / 2.0)
-            let jX = radius * cos(jAngle)
-            let jY = radius * sin(jAngle)
-            let dist = hypot(fingerX - jX, fingerY - jY)
-            if dist < minDistance {
-                minDistance = dist
-                closestIdx = j
+        if total >= 2 {
+            for j in 0..<total where j != index {
+                let jAngle = (2.0 * Double.pi * Double(j) / Double(total)) - (Double.pi / 2.0)
+                let jX = radius * cos(jAngle)
+                let jY = radius * sin(jAngle)
+                let dist = hypot(fingerX - jX, fingerY - jY)
+                if dist < minDistance {
+                    minDistance = dist
+                    closestIdx = j
+                }
             }
         }
 
@@ -746,7 +899,19 @@ struct TafelschikkingView: View {
     }
 
     private func handleDragEnded(index: Int) {
-        if let target = hoverTargetIndex, target != index {
+        let shouldDelete = isHoveringTrash
+        let swapTarget = hoverTargetIndex
+
+        withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+            dragOffset = .zero
+            draggedPlayerIndex = nil
+            hoverTargetIndex = nil
+            isHoveringTrash = false
+        }
+
+        if shouldDelete {
+            removePlayer(at: index)
+        } else if let target = swapTarget, target != index, seatedPlayers.indices.contains(index), seatedPlayers.indices.contains(target) {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
                 seatedPlayers.swapAt(index, target)
                 startPlayerIndex = nil
@@ -754,12 +919,6 @@ struct TafelschikkingView: View {
             scoreManager.saveTafelschikking(seatedPlayers)
             onApplyOrder?(seatedPlayers)
             HapticManager.shared.success()
-        }
-
-        withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
-            dragOffset = .zero
-            draggedPlayerIndex = nil
-            hoverTargetIndex = nil
         }
     }
 
