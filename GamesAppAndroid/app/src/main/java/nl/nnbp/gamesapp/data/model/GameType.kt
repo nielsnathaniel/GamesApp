@@ -188,6 +188,15 @@ enum class GameType(
         maxPlayers = 6,
         description = "Valsspelen is verplicht! Minste strafpunten wint, meeste minpunten verliest.",
         iconName = "bug_report"
+    ),
+    LAMA_CADABRA(
+        id = "Lama Cadabra",
+        displayName = "Lama Cadabra",
+        isLowestScoreWins = true,
+        minPlayers = 2,
+        maxPlayers = 6,
+        description = "Leg Alle Minpunten Af met magie! Unieke kaarten 1× tellen, minste fiches wint.",
+        iconName = "auto_awesome"
     );
 
     companion object {

@@ -53,6 +53,7 @@ struct ContentView: View {
         ("Bokken Schieten", "BokkenSchieten"),
         ("Saboteur", "Saboteur"),
         ("Valse Motten", "ValseMotten"),
+        ("Lama Cadabra", "LamaCadabra"),
         ("Wie begint?", "WieBegint"),
         ("Tafelschikking", "Tafelschikking")
     ]
@@ -423,6 +424,7 @@ struct ContentView: View {
         case "Bokken Schieten": return "hare.fill"
         case "Saboteur": return "hammer.fill"
         case "Valse Motten": return "ant.fill"
+        case "Lama Cadabra": return "sparkles"
         case "Wie begint?": return "hand.tap.fill"
         default: return "gamecontroller.fill"
         }
@@ -447,6 +449,7 @@ struct ContentView: View {
         case "Bokken Schieten": return .green
         case "Saboteur": return .orange
         case "Valse Motten": return .purple
+        case "Lama Cadabra": return .pink
         case "Wie begint?": return .yellow
         default: return .green
         }
@@ -495,6 +498,8 @@ struct ContentView: View {
             SaboteurSetupView()
         case "Valse Motten":
             ValseMottenSetupView()
+        case "Lama Cadabra":
+            LamaCadabraSetupView()
         case "Wie begint?":
             StartspelerKiezerView()
         case "Tafelschikking":
@@ -629,6 +634,12 @@ struct ContentView: View {
                 eindModus: ValseMottenEindModus(rawValue: session.stateData["eindModus"] ?? "") ?? .verliesLimiet,
                 verliesLimiet: Int(session.stateData["verliesLimiet"] ?? "50") ?? 50,
                 doelRondes: Int(session.stateData["doelRondes"] ?? "4") ?? 4
+            )
+        case "Lama Cadabra":
+            LamaCadabraGameView(
+                spelers: session.playerNames,
+                verliesLimiet: Int(session.stateData["verliesLimiet"] ?? "40") ?? 40,
+                startFiches: Int(session.stateData["startFiches"] ?? "3") ?? 3
             )
         default:
             destinationView(for: session.gameName)

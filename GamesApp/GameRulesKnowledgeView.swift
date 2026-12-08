@@ -47,7 +47,7 @@ struct GameRulesKnowledgeView: View {
     private let gameFilters = [
         "Alle", "Beverbende", "Balzakken", "Regenwormen", "Love Letter",
         "Ticket to Ride", "30 Seconds", "Cranium", "Qwixx", "Duizenden", "Pig Hole", "Jatten", "Keezen",
-        "Bokken Schieten", "Saboteur", "Valse Motten"
+        "Bokken Schieten", "Saboteur", "Valse Motten", "Lama Cadabra"
     ]
 
     private let disputes: [RuleDisputeItem] = [
@@ -283,6 +283,36 @@ struct GameRulesKnowledgeView: View {
             verdict: "Bewaker pakt zelf 1 strafkaart",
             verdictType: .rule,
             explanation: "Roept de Bewakingskever 'Stop!' maar blijkt de beschuldigde speler helemaal niet te hebben valsgespeeld? Dan moet de Bewakingskever zelf 1 strafkaart van de trekstapel pakken en blijft hij/zij bewaker."
+        ),
+
+        // Lama Cadabra
+        RuleDisputeItem(
+            game: "Lama Cadabra",
+            question: "Tellen dubbele kaarten op je hand meerdere keren mee als minpunten?",
+            verdict: "Nee, elke waarde telt maar 1×!",
+            verdictType: .rule,
+            explanation: "Elke unieke kaartwaarde (1 t/m 6 en Lama) telt aan het einde van de ronde maximaal één keer mee. Heb je bijv. drie vieren en twee lama's over? Dan krijg je slechts 4 + 10 = 14 minpunten!"
+        ),
+        RuleDisputeItem(
+            game: "Lama Cadabra",
+            question: "Welk fiche mag je inleveren als je al je handkaarten uitspeelt?",
+            verdict: "1 wit (-1) OF 1 zwart (-10) fiche",
+            verdictType: .allowed,
+            explanation: "Als je als eerste al je kaarten kwijtraakt, mag je direct één fiche naar keuze inleveren: een wit fiche van 1 punt óf een zwart fiche van 10 punten!"
+        ),
+        RuleDisputeItem(
+            game: "Lama Cadabra",
+            question: "Hoeveel strafpunten kost het blauwe Magische Fiche aan het einde van de ronde?",
+            verdict: "+10 minpunten!",
+            verdictType: .rule,
+            explanation: "Het magische fiche helpt je tijdens de ronde (beurt overslaan), maar als je het aan het einde van de ronde nog voor je hebt liggen kost het 10 strafpunten. Speel een 1 om het door te geven!"
+        ),
+        RuleDisputeItem(
+            game: "Lama Cadabra",
+            question: "Mag je nadat je gepast hebt nog meedoen in dezelfde ronde?",
+            verdict: "Nee, uitgestapt voor deze ronde",
+            verdictType: .forbidden,
+            explanation: "Zodra je past leg je je kaarten gedekt neer. Je kunt in deze ronde geen kaarten meer spelen of trekken, en wacht tot de ronde eindigt."
         )
     ]
 

@@ -1002,7 +1002,7 @@ class ScoreManager: ObservableObject {
     /// Geeft aan of bij een spel de laagste score wint
     func isLowestScoreWins(for gameName: String) -> Bool {
         let name = gameName.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-        return name == "beverbende" || name == "balzakken" || name == "pig hole" || name == "pighole" || name == "quickstop" || name == "quick stop" || name == "fifty fifty" || name == "fiftyfifty" || name == "valse motten" || name == "valsemotten"
+        return name == "beverbende" || name == "balzakken" || name == "pig hole" || name == "pighole" || name == "quickstop" || name == "quick stop" || name == "fifty fifty" || name == "fiftyfifty" || name == "valse motten" || name == "valsemotten" || name == "lama cadabra" || name == "lamacadabra"
     }
 
     /// Meest gespeelde spellen met aantal potjes

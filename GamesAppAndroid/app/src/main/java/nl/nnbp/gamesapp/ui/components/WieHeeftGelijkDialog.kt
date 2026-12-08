@@ -365,6 +365,35 @@ val AllDisputeFaqs: List<DisputeFaqItem> = listOf(
         verdict = "⚖️ BEWAKER PAKT 1 STRAFKAART",
         answer = "Roept de Bewakingskever 'Stop!' maar blijkt de beschuldigde speler helemaal niet te hebben valsgespeeld? Dan moet de Bewakingskever zelf 1 strafkaart van de trekstapel pakken en blijft hij/zij bewaker.",
         isVerdictAllowed = null
+    ),
+    // Lama Cadabra
+    DisputeFaqItem(
+        gameName = "Lama Cadabra",
+        question = "Tellen dubbele kaarten op je hand meerdere keren mee als minpunten?",
+        verdict = "⚖️ ELKE WAARDE TELT 1×",
+        answer = "Elke unieke kaartwaarde (1 t/m 6 en Lama) telt aan het einde van de ronde maximaal één keer mee. Drie vieren en twee lama's kosten dus slechts 4 + 10 = 14 minpunten!",
+        isVerdictAllowed = null
+    ),
+    DisputeFaqItem(
+        gameName = "Lama Cadabra",
+        question = "Welk fiche mag je inleveren als je al je handkaarten uitspeelt?",
+        verdict = "✅ 1 WIT (-1) OF 1 ZWART (-10)",
+        answer = "Als je als eerste al je handkaarten kwijtraakt, mag je direct één fiche naar keuze inleveren: een wit fiche van 1 punt óf een zwart fiche van 10 punten!",
+        isVerdictAllowed = true
+    ),
+    DisputeFaqItem(
+        gameName = "Lama Cadabra",
+        question = "Hoeveel strafpunten kost het blauwe Magische Fiche aan het einde van de ronde?",
+        verdict = "⚖️ +10 MINPUNTEN",
+        answer = "Het magische fiche helpt je tijdens de ronde (beurt overslaan), maar als je het aan het einde van de ronde nog voor je hebt liggen kost het 10 strafpunten. Speel een 1 om het door te geven!",
+        isVerdictAllowed = null
+    ),
+    DisputeFaqItem(
+        gameName = "Lama Cadabra",
+        question = "Mag je nadat je gepast hebt nog meedoen in dezelfde ronde?",
+        verdict = "❌ UITGESTAPT VOOR DEZE RONDE",
+        answer = "Zodra je past leg je je kaarten gedekt neer. Je kunt in deze ronde geen kaarten meer spelen of trekken, en wacht tot de ronde eindigt.",
+        isVerdictAllowed = false
     )
 )
 
