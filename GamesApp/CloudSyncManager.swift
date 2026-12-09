@@ -93,31 +93,70 @@ final class CloudSyncManager: ObservableObject {
         return !customDatabaseUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// De effectieve database URL die onder de motorkap wordt aangeroepen
-    private var cleanDatabaseUrl: String {
-        let raw = isUsingCustomDatabaseUrl ? customDatabaseUrl : CloudSyncManager.internalDefaultDatabaseUrl
-        var url = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// Geeft aan of de huidige koppelcode nog een oude, korte code is (< 14 tekens)
+    var isLegacyShortCode: Bool {
+        let code = cleanSyncCode
+        return !code.isEmpty && code.count < 14
+    }
+
+    /// Valideert of een koppelcode veilig is voor gebruik in een database-pad (geen pad-traversal of vreemde tekens)
+    static func isValidSyncCode(_ rawCode: String) -> Bool {
+        let code = rawCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard code.count >= 4, code.count <= 32 else { return false }
+        let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-")
+        guard code.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return false }
+        return !code.hasPrefix("-") && !code.hasSuffix("-") && !code.contains("--")
+    }
+
+    /// Valideert of een eigen database-URL een geldige HTTPS-URL is
+    static func validatedHttpsUrl(_ rawUrl: String) -> String? {
+        var url = rawUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !url.isEmpty else { return nil }
+        if url.lowercased().hasPrefix("http://") {
+            return nil // Onversleuteld HTTP is niet toegestaan
+        }
+        if !url.lowercased().hasPrefix("https://") {
+            url = "https://" + url
+        }
         while url.hasSuffix("/") {
             url.removeLast()
         }
-        if !url.lowercased().hasPrefix("http://") && !url.lowercased().hasPrefix("https://") {
-            url = "https://" + url
+        guard let parsed = URL(string: url),
+              parsed.scheme?.lowercased() == "https",
+              let host = parsed.host,
+              host.contains(".") else {
+            return nil
         }
         return url
     }
 
+    /// De effectieve database URL die onder de motorkap wordt aangeroepen (altijd HTTPS)
+    private var cleanDatabaseUrl: String {
+        if isUsingCustomDatabaseUrl, let validCustom = CloudSyncManager.validatedHttpsUrl(customDatabaseUrl) {
+            return validCustom
+        }
+        return CloudSyncManager.internalDefaultDatabaseUrl
+    }
+
     // MARK: - Configuratie & Eigen Database URL Opslaan
 
-    func updateCustomDatabaseUrl(_ newUrl: String) {
+    @discardableResult
+    func updateCustomDatabaseUrl(_ newUrl: String) -> Bool {
         let trimmed = newUrl.trimmingCharacters(in: .whitespacesAndNewlines)
         // Voorkom dat de gebruiker per ongeluk onze verborgen URL invoert
-        if trimmed.contains("gamesapp-858bc") {
+        if trimmed.isEmpty || trimmed.contains("gamesapp-858bc") {
             self.customDatabaseUrl = ""
             UserDefaults.standard.removeObject(forKey: customDatabaseUrlKey)
-        } else {
-            self.customDatabaseUrl = trimmed
-            UserDefaults.standard.set(trimmed, forKey: customDatabaseUrlKey)
+            return true
         }
+        guard let validUrl = CloudSyncManager.validatedHttpsUrl(trimmed) else {
+            self.lastErrorMessage = "Alleen beveiligde HTTPS-URL's (https://...) zijn toegestaan."
+            return false
+        }
+        self.customDatabaseUrl = validUrl
+        self.lastErrorMessage = nil
+        UserDefaults.standard.set(validUrl, forKey: customDatabaseUrlKey)
+        return true
     }
 
     func resetDatabaseUrlToDefault() {
@@ -175,11 +214,15 @@ final class CloudSyncManager: ObservableObject {
 
     // MARK: - Koppelcode Beheer
 
-    /// Genereert een nieuwe, leesbare koppelcode (bijv. "SPEL-8429"), uploadt huidige data en activeert de koppeling
+    /// Genereert een cryptografisch sterke koppelcode (12 tekens = 60-bit entropie, bijv. "SPEL-8K4M-9P2X-7Q5R"),
+    /// uploadt huidige data en activeert de koppeling.
     func generateNewCode(completion: @escaping (Result<String, Error>) -> Void) {
-        let alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // Geen verwarrende 0/O of 1/I
-        let randomChars = (0..<4).map { _ in alphabet.randomElement()! }
-        let newCode = "SPEL-\(String(randomChars))"
+        let alphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") // 32 tekens (geen verwarrende 0/O of 1/I)
+        var rng = SystemRandomNumberGenerator()
+        let groups = (0..<3).map { _ in
+            String((0..<4).map { _ in alphabet[Int.random(in: 0..<alphabet.count, using: &rng)] })
+        }
+        let newCode = "SPEL-\(groups.joined(separator: "-"))"
 
         self.syncCode = newCode
         UserDefaults.standard.set(newCode, forKey: syncCodeKey)
@@ -200,8 +243,8 @@ final class CloudSyncManager: ObservableObject {
     /// Koppelt met een bestaande code, downloadt de online data en voegt deze samen met de lokale data
     func connectWithCode(_ code: String, completion: @escaping (Result<String, Error>) -> Void) {
         let clean = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        guard !clean.isEmpty else {
-            completion(.failure(NSError(domain: "CloudSync", code: 400, userInfo: [NSLocalizedDescriptionKey: "Voer een geldige koppelcode in."])))
+        guard CloudSyncManager.isValidSyncCode(clean) else {
+            completion(.failure(NSError(domain: "CloudSync", code: 400, userInfo: [NSLocalizedDescriptionKey: "Ongeldige koppelcode. Gebruik alleen letters, cijfers en streepjes (bijv. SPEL-XXXX-XXXX-XXXX)."])))
             return
         }
 
@@ -227,6 +270,58 @@ final class CloudSyncManager: ObservableObject {
         UserDefaults.standard.removeObject(forKey: syncCodeKey)
         self.lastSyncSummary = "Niet gekoppeld"
         UserDefaults.standard.set(self.lastSyncSummary, forKey: lastSyncSummaryKey)
+    }
+
+    /// Verwijdert alle gegevens van de huidige cloud-kluis definitief van de server (HTTP DELETE) en ontkoppelt dit toestel.
+    /// Lokale gegevens op het toestel blijven onaangeroerd bewaard.
+    func deleteCloudVault(completion: @escaping (Result<String, Error>) -> Void) {
+        let code = cleanSyncCode
+        guard CloudSyncManager.isValidSyncCode(code) else {
+            completion(.failure(NSError(domain: "CloudSync", code: 400, userInfo: [NSLocalizedDescriptionKey: "Geen geldige gekoppelde kluis gevonden."])))
+            return
+        }
+        guard let url = URL(string: "\(cleanDatabaseUrl)/vaults/\(code).json"),
+              url.scheme?.lowercased() == "https" else {
+            completion(.failure(NSError(domain: "CloudSync", code: 400, userInfo: [NSLocalizedDescriptionKey: "Ongeldige of onveilige database-URL."])))
+            return
+        }
+
+        DispatchQueue.main.async {
+            self.isSyncing = true
+            self.lastErrorMessage = nil
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        request.timeoutInterval = 15.0
+
+        URLSession.shared.dataTask(with: request) { [weak self] _, response, error in
+            guard let self = self else { return }
+            DispatchQueue.main.async {
+                self.isSyncing = false
+
+                if let error = error {
+                    self.lastErrorMessage = error.localizedDescription
+                    completion(.failure(error))
+                    return
+                }
+
+                if let http = response as? HTTPURLResponse, http.statusCode >= 400 && http.statusCode != 404 {
+                    let err = NSError(domain: "CloudSync", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: "Verwijderen mislukt met HTTP \(http.statusCode)."])
+                    self.lastErrorMessage = err.localizedDescription
+                    completion(.failure(err))
+                    return
+                }
+
+                self.syncCode = ""
+                UserDefaults.standard.removeObject(forKey: self.syncCodeKey)
+                self.lastSyncDate = nil
+                UserDefaults.standard.removeObject(forKey: self.lastSyncTimestampKey)
+                self.lastSyncSummary = "Cloud-kluis definitief verwijderd"
+                UserDefaults.standard.set(self.lastSyncSummary, forKey: self.lastSyncSummaryKey)
+                completion(.success("Cloud-kluis \(code) is definitief van de server verwijderd."))
+            }
+        }.resume()
     }
 
     // MARK: - Synchronisatie Uitvoeren
@@ -261,8 +356,13 @@ final class CloudSyncManager: ObservableObject {
         }
 
         let code = cleanSyncCode
-        guard let url = URL(string: "\(cleanDatabaseUrl)/vaults/\(code).json") else {
-            completion?(.failure(NSError(domain: "CloudSync", code: 400, userInfo: [NSLocalizedDescriptionKey: "Ongeldige database-URL."])))
+        guard CloudSyncManager.isValidSyncCode(code) else {
+            completion?(.failure(NSError(domain: "CloudSync", code: 400, userInfo: [NSLocalizedDescriptionKey: "Ongeldige koppelcode."])))
+            return
+        }
+        guard let url = URL(string: "\(cleanDatabaseUrl)/vaults/\(code).json"),
+              url.scheme?.lowercased() == "https" else {
+            completion?(.failure(NSError(domain: "CloudSync", code: 400, userInfo: [NSLocalizedDescriptionKey: "Ongeldige of onveilige database-URL."])))
             return
         }
 
@@ -397,8 +497,10 @@ final class CloudSyncManager: ObservableObject {
     // MARK: - Uploaden naar Firebase REST (Met Spelersfilter)
 
     private func uploadMergedData(code: String, completion: ((Result<String, Error>) -> Void)?) {
-        guard let url = URL(string: "\(cleanDatabaseUrl)/vaults/\(code).json") else {
-            finishSync(error: NSError(domain: "CloudSync", code: 400, userInfo: [NSLocalizedDescriptionKey: "Ongeldige database-URL."]), completion: completion)
+        guard CloudSyncManager.isValidSyncCode(code),
+              let url = URL(string: "\(cleanDatabaseUrl)/vaults/\(code).json"),
+              url.scheme?.lowercased() == "https" else {
+            finishSync(error: NSError(domain: "CloudSync", code: 400, userInfo: [NSLocalizedDescriptionKey: "Ongeldige koppelcode of onveilige database-URL."]), completion: completion)
             return
         }
 

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacybeleid – GamesApp</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 24px 16px 64px;
+    }
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+    header {
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 2rem;
+      color: #fff;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      margin-bottom: 16px;
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 1.2rem;
+      color: var(--accent);
+    }
+    p, li { color: var(--text); font-size: 0.96rem; }
+    ul { padding-left: 20px; margin: 8px 0 0; }
+    code {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.88em;
+    }
+    footer {
+      margin-top: 28px;
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Privacybeleid – GamesApp</h1>
+      <div class="subtitle">Laatst bijgewerkt: december 2026 &bull; Van toepassing op GamesApp voor iOS en Android</div>
+    </header>
+
+    <section>
+      <h2>1. Geen tracking, geen advertenties, geen account</h2>
+      <p>GamesApp is een digitale scoreteller voor gezelschapsspellen. De app werkt volledig zonder gebruikersaccount en bevat <strong>geen advertenties, geen analytics en geen tracking-SDK's van derden</strong>.</p>
+    </section>
+
+    <section>
+      <h2>2. Welke gegevens worden opgeslagen?</h2>
+      <ul>
+        <li><strong>Lokaal op uw toestel (standaard):</strong> alle door u ingevoerde spelersnamen, gespeelde spellen, scores, statistieken, tafelschikking en app-instellingen worden standaard uitsluitend lokaal op uw eigen apparaat bewaard.</li>
+        <li><strong>Optionele Cloud Synchronisatie:</strong> alleen wanneer u zelf actief kiest voor <em>Online Synchronisatie</em> en een koppelcode aanmaakt of invoert, worden de door u geselecteerde spelersnamen, scores, potjes en tafelschikking via een versleutelde HTTPS-verbinding opgeslagen in Google Firebase Realtime Database (regio <code>europe-west1</code>, België, EU). U kunt per speler kiezen of die wordt uitgesloten van synchronisatie.</li>
+        <li><strong>Geen gevoelige persoonsgegevens:</strong> de app vraagt geen e-mailadres, telefoonnummer, locatie, contacten, camera of microfoon op.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>3. Delen van gegevens met derden</h2>
+      <p>GamesApp verkoopt of deelt uw gegevens nooit met adverteerders of derden. Wanneer u de optionele Cloud Synchronisatie gebruikt, fungeert Google Firebase (EU-regio) uitsluitend als technische verwerker voor opslag en synchronisatie tussen uw eigen toestellen.</p>
+    </section>
+
+    <section>
+      <h2>4. Gegevens inzien, exporteren en verwijderen</h2>
+      <ul>
+        <li><strong>Exporteren &amp; lokaal wissen:</strong> via <em>Instellingen &rarr; Gegevensbeheer &amp; Back-up</em> kunt u al uw lokale gegevens als JSON exporteren of volledig verwijderen.</li>
+        <li><strong>Cloud-gegevens definitief verwijderen:</strong> via <em>Instellingen &rarr; Online Synchronisatie &rarr; Cloud-kluis Definitief Verwijderen</em> worden alle gegevens onder uw koppelcode direct en permanent van de server gewist.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>5. Disclaimer over bordspelnamen</h2>
+      <p>GamesApp is een onafhankelijke, niet-officiële digitale scoreteller. GamesApp is niet verbonden met, goedgekeurd door of gesponsord door uitgevers of merkhouders van de ondersteunde fysieke bord- en kaartspellen. Alle merknamen behoren toe aan hun respectievelijke eigenaren.</p>
+    </section>
+
+    <section>
+      <h2>6. English Summary (App Store &amp; Google Play Review)</h2>
+      <p>GamesApp is an independent tabletop score-tracking companion app with no user accounts, no advertisements, and no third-party analytics or tracking SDKs. By default, all player names, game sessions, and scores are stored locally on the device. Only if the user explicitly opts into optional Cloud Sync using a pairing code, selected player names and game scores are transmitted over HTTPS to Firebase Realtime Database in the EU (<code>europe-west1</code>) solely to sync across the user's devices. Users can permanently delete their cloud vault at any time inside the app under <em>Settings &rarr; Online Synchronisatie &rarr; Cloud-kluis Definitief Verwijderen</em>.</p>
+    </section>
+
+    <footer>
+      GamesApp &bull; Vragen over privacy of gegevensverwijdering? Neem contact op via de ontwikkelaarspagina in de App Store of Google Play Store.
+    </footer>
+  </div>
+</body>
+</html>

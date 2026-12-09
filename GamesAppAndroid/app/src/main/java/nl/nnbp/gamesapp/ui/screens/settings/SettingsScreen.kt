@@ -1,6 +1,10 @@
 package nl.nnbp.gamesapp.ui.screens.settings
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -50,6 +54,7 @@ fun SettingsScreen(
     var expandedRulesGame by remember { mutableStateOf<String?>(null) }
     var showDisputeDialog by remember { mutableStateOf(false) }
     var showBadgesDialog by remember { mutableStateOf(false) }
+    var showPrivacyDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -387,17 +392,49 @@ fun SettingsScreen(
                 }
             }
 
-            // Over GamesApp
+            // Over GamesApp & Privacy
             item {
-                SectionTitle(title = "Over GamesApp")
+                SectionTitle(title = "Over GamesApp & Privacy")
                 AppCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showPrivacyDialog = true }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF4CAF50).copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Color(0xFF4CAF50), modifier = Modifier.size(20.dp))
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text("Privacybeleid & Disclaimer", fontWeight = FontWeight.Bold)
+                                Text("Gegevensopslag, cloud-verwijdering & merkrechten", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                            }
+                        }
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                        modifier = Modifier.padding(vertical = 10.dp)
+                    )
+
                     Text(
                         text = "GamesApp voor Android",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Versie 1.3.9 • Gebouwd met Kotlin & Jetpack Compose\nVolledig lokaal opgeslagen en geoptimaliseerd voor soepele prestaties.",
+                        text = "Versie 1.3.9 • ${GameType.entries.size} spellen (+ 2 tools)\nVolledig lokaal opgeslagen met optionele versleutelde EU cloud-sync.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                     )
@@ -412,5 +449,60 @@ fun SettingsScreen(
 
     if (showBadgesDialog) {
         BadgesOverviewDialog(onDismiss = { showBadgesDialog = false })
+    }
+
+    if (showPrivacyDialog) {
+        AlertDialog(
+            onDismissRequest = { showPrivacyDialog = false },
+            title = { Text("Privacybeleid & Disclaimer", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Lokaal op jouw toestel", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(
+                        "Standaard worden alle spelersnamen, potjes, scores en instellingen uitsluitend lokaal op je eigen apparaat opgeslagen. GamesApp bevat geen advertenties, analytics of tracking-SDK's.",
+                        fontSize = 12.sp
+                    )
+
+                    Text("Optionele Online Synchronisatie", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(
+                        "Alleen wanneer je zelf een koppelcode aanmaakt of invult bij Online Synchronisatie worden de geselecteerde spelersnamen, scores en potjes via HTTPS opgeslagen in een Firebase Realtime Database in de EU (België, europe-west1).",
+                        fontSize = 12.sp
+                    )
+
+                    Text("Gegevens verwijderen", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(
+                        "Lokale gegevens kun je wissen via Instellingen > Back-up & Export. Online cloud-gegevens verwijder je definitief van de server via Instellingen > Online Synchronisatie > Cloud-kluis Definitief Verwijderen.",
+                        fontSize = 12.sp
+                    )
+
+                    Text("Onafhankelijke Scoreteller (Disclaimer)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(
+                        "GamesApp is een onafhankelijke, niet-officiële digitale scoreteller en hulp-app voor gezelschapsspellen en is niet verbonden met of goedgekeurd door de uitgevers van de genoemde bord- en kaartspellen. Alle merknamen behoren toe aan hun respectievelijke eigenaren.",
+                        fontSize = 12.sp
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val intent = Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("https://nielsnathaniel.github.io/GamesApp/privacy-policy.html")
+                        )
+                        context.startActivity(intent)
+                    }
+                ) {
+                    Text("Online Privacybeleid")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPrivacyDialog = false }) {
+                    Text("Sluiten")
+                }
+            }
+        )
     }
 }

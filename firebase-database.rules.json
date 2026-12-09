@@ -1,0 +1,19 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "vaults": {
+      ".read": false,
+      ".write": false,
+      "_ping": {
+        ".read": true,
+        ".write": false
+      },
+      "$vault": {
+        ".read": "$vault.matches(/^[A-Z0-9][A-Z0-9-]{3,31}$/)",
+        ".write": "$vault.matches(/^[A-Z0-9][A-Z0-9-]{3,31}$/)",
+        ".validate": "!newData.exists() || (newData.hasChildren(['appVersion', 'lastUpdated']) && newData.child('appVersion').isString() && newData.child('appVersion').val().length <= 32 && newData.child('lastUpdated').isNumber())"
+      }
+    }
+  }
+}

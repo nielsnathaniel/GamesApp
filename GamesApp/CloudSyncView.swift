@@ -7,8 +7,10 @@ struct CloudSyncView: View {
     @State private var inputCode: String = ""
     @State private var customDatabaseUrl: String = ""
     @State private var showDisconnectAlert: Bool = false
+    @State private var showDeleteCloudAlert: Bool = false
     @State private var showHelpSheet: Bool = false
     @State private var testStatusMessage: String? = nil
+    @State private var actionStatusMessage: String? = nil
     @State private var isTestingConnection: Bool = false
     @State private var copiedToClipboard: Bool = false
 
@@ -74,6 +76,22 @@ struct CloudSyncView: View {
         } message: {
             Text("Je apparaat wordt losgekoppeld van deze cloud-kluis. Al je huidige spelers en scores blijven veilig lokaal op je toestel bewaard.")
         }
+        .alert("Cloud-kluis Definitief Verwijderen?", isPresented: $showDeleteCloudAlert) {
+            Button("Definitief Verwijderen", role: .destructive) {
+                HapticManager.shared.medium()
+                syncManager.deleteCloudVault { result in
+                    switch result {
+                    case .success(let msg):
+                        actionStatusMessage = msg
+                    case .failure(let err):
+                        actionStatusMessage = "Fout: \(err.localizedDescription)"
+                    }
+                }
+            }
+            Button("Annuleren", role: .cancel) {}
+        } message: {
+            Text("Alle gegevens die onder koppelcode \(syncManager.cleanSyncCode) op de server staan worden permanent gewist. Gekoppelde apparaten kunnen daarna niet meer synchroniseren met deze code. Lokale data op dit toestel blijft bewaard.")
+        }
         .sheet(isPresented: $showHelpSheet) {
             firebaseHelpSheet
         }
@@ -93,7 +111,9 @@ struct CloudSyncView: View {
                                 .foregroundColor(.secondary)
 
                             Text(syncManager.cleanSyncCode)
-                                .font(.system(size: 28, weight: .heavy, design: .monospaced))
+                                .font(.system(size: 20, weight: .heavy, design: .monospaced))
+                                .minimumScaleFactor(0.7)
+                                .lineLimit(1)
                                 .foregroundColor(.blue)
                         }
 
@@ -150,6 +170,21 @@ struct CloudSyncView: View {
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
                         }
+                    }
+
+                    if syncManager.isLegacyShortCode {
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "exclamationmark.shield.fill")
+                                .foregroundColor(.orange)
+                                .font(.subheadline)
+                            Text("Je gebruikt nog een oudere korte code. Voor maximale veiligheid kun je beter ontkoppelen en een nieuwe, langere koppelcode aanmaken.")
+                                .font(.caption2)
+                                .foregroundColor(.orange)
+                        }
+                        .padding(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.orange.opacity(0.12))
+                        .cornerRadius(8)
                     }
                 }
                 .padding(.vertical, 6)
@@ -209,8 +244,20 @@ struct CloudSyncView: View {
                         Image(systemName: "link.badge.plus")
                         Text("Toestel Ontkoppelen")
                     }
+                    .foregroundColor(.orange)
+                }
+
+                // Cloud-kluis definitief verwijderen (AVG / Apple / Google eis)
+                Button(role: .destructive, action: {
+                    showDeleteCloudAlert = true
+                }) {
+                    HStack {
+                        Image(systemName: "trash.fill")
+                        Text("Cloud-kluis Definitief Verwijderen")
+                    }
                     .foregroundColor(.red)
                 }
+                .disabled(syncManager.isSyncing)
             }
         }
     }
@@ -256,7 +303,7 @@ struct CloudSyncView: View {
                         .foregroundColor(.secondary)
 
                     HStack {
-                        TextField("Bijv. SPEL-8429", text: $inputCode)
+                        TextField("Bijv. SPEL-8K4M-9P2X-7Q5R", text: $inputCode)
                             .font(.system(.body, design: .monospaced))
                             .textInputAutocapitalization(.characters)
                             .disableAutocorrection(true)
@@ -266,10 +313,21 @@ struct CloudSyncView: View {
 
                         Button("Koppelen") {
                             HapticManager.shared.medium()
-                            syncManager.connectWithCode(inputCode) { _ in }
+                            actionStatusMessage = nil
+                            syncManager.connectWithCode(inputCode) { result in
+                                if case .failure(let err) = result {
+                                    actionStatusMessage = err.localizedDescription
+                                }
+                            }
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(inputCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || syncManager.isSyncing)
+                    }
+
+                    if let statusMsg = actionStatusMessage {
+                        Text(statusMsg)
+                            .font(.caption2)
+                            .foregroundColor(statusMsg.contains("verwijderd") ? .green : .red)
                     }
 
                     if syncManager.isSyncing {
@@ -409,7 +467,11 @@ struct CloudSyncView: View {
                     HStack(spacing: 10) {
                         Button("Opslaan") {
                             HapticManager.shared.light()
-                            syncManager.updateCustomDatabaseUrl(customDatabaseUrl)
+                            if syncManager.updateCustomDatabaseUrl(customDatabaseUrl) {
+                                testStatusMessage = "Eigen HTTPS-database opgeslagen."
+                            } else {
+                                testStatusMessage = syncManager.lastErrorMessage ?? "Alleen HTTPS-URL's zijn toegestaan."
+                            }
                         }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.small)
@@ -499,8 +561,8 @@ struct CloudSyncView: View {
 
                         helpStep(
                             number: "3",
-                            title: "Stel de Regels in",
-                            desc: "Ga naar het tabblad 'Rules' (Regels) en stel in:\n{\n  \"rules\": {\n    \"vaults\": {\n      \"$vault\": {\n        \".read\": true,\n        \".write\": true\n      }\n    }\n  }\n}"
+                            title: "Stel veilige Regels in",
+                            desc: "Ga naar het tabblad 'Rules' (Regels) en blokkeer het opvragen van de lijst:\n{\n  \"rules\": {\n    \".read\": false,\n    \".write\": false,\n    \"vaults\": {\n      \"$vault\": {\n        \".read\": \"$vault.length >= 8 && $vault.length <= 36\",\n        \".write\": \"$vault.length >= 8 && $vault.length <= 36\"\n      }\n    }\n  }\n}"
                         )
 
                         helpStep(

@@ -14,6 +14,7 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -31,6 +32,39 @@ class CloudSyncManager private constructor(private val context: Context) {
         private const val KEY_LAST_SUMMARY = "sync_last_summary"
         private const val KEY_DELETED_IDS = "sync_deleted_game_ids"
         private const val KEY_EXCLUDED_PLAYERS = "sync_excluded_players_v1"
+
+        private val SYNC_CODE_REGEX = Regex("^[A-Z0-9][A-Z0-9-]{3,31}$")
+        private val secureRandom = SecureRandom()
+
+        fun isValidSyncCode(rawCode: String): Boolean {
+            val clean = rawCode.trim().uppercase(Locale.getDefault())
+            if (!SYNC_CODE_REGEX.matches(clean)) return false
+            return !clean.endsWith("-") && !clean.contains("--")
+        }
+
+        fun validatedHttpsUrl(rawUrl: String): String? {
+            var url = rawUrl.trim()
+            if (url.isEmpty()) return null
+            if (url.startsWith("http://", ignoreCase = true)) {
+                return null // Onversleuteld HTTP is niet toegestaan
+            }
+            if (!url.startsWith("https://", ignoreCase = true)) {
+                url = "https://$url"
+            }
+            while (url.endsWith("/")) {
+                url = url.substring(0, url.length - 1)
+            }
+            return try {
+                val parsed = URL(url)
+                if (parsed.protocol.equals("https", ignoreCase = true) && parsed.host.contains(".")) {
+                    url
+                } else {
+                    null
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
 
         @Volatile
         private var INSTANCE: CloudSyncManager? = null
@@ -96,20 +130,18 @@ class CloudSyncManager private constructor(private val context: Context) {
     val cleanSyncCode: String
         get() = _syncCode.value.trim().uppercase(Locale.getDefault())
 
+    val isLegacyShortCode: Boolean
+        get() = cleanSyncCode.isNotEmpty() && cleanSyncCode.length < 14
+
     val isUsingCustomDatabaseUrl: Boolean
         get() = _customDatabaseUrl.value.trim().isNotEmpty()
 
     val cleanDatabaseUrl: String
         get() {
-            val raw = if (isUsingCustomDatabaseUrl) _customDatabaseUrl.value.trim() else INTERNAL_DEFAULT_DATABASE_URL
-            var url = raw
-            while (url.endsWith("/")) {
-                url = url.substring(0, url.length - 1)
+            if (isUsingCustomDatabaseUrl) {
+                validatedHttpsUrl(_customDatabaseUrl.value)?.let { return it }
             }
-            if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
-                url = "https://$url"
-            }
-            return url
+            return INTERNAL_DEFAULT_DATABASE_URL
         }
 
     init {
@@ -124,15 +156,22 @@ class CloudSyncManager private constructor(private val context: Context) {
 
     // MARK: - Configuratie & Eigen Database URL
 
-    fun updateCustomDatabaseUrl(newUrl: String) {
+    fun updateCustomDatabaseUrl(newUrl: String): Boolean {
         val trimmed = newUrl.trim()
-        if (trimmed.contains("gamesapp-858bc")) {
+        if (trimmed.isEmpty() || trimmed.contains("gamesapp-858bc")) {
             _customDatabaseUrl.value = ""
             prefs.edit().remove(KEY_CUSTOM_DATABASE_URL).apply()
-        } else {
-            _customDatabaseUrl.value = trimmed
-            prefs.edit().putString(KEY_CUSTOM_DATABASE_URL, trimmed).apply()
+            return true
         }
+        val validUrl = validatedHttpsUrl(trimmed)
+        if (validUrl == null) {
+            _lastErrorMessage.value = "Alleen beveiligde HTTPS-URL's (https://...) zijn toegestaan."
+            return false
+        }
+        _customDatabaseUrl.value = validUrl
+        _lastErrorMessage.value = null
+        prefs.edit().putString(KEY_CUSTOM_DATABASE_URL, validUrl).apply()
+        return true
     }
 
     fun resetDatabaseUrlToDefault() {
@@ -196,9 +235,11 @@ class CloudSyncManager private constructor(private val context: Context) {
     // MARK: - Koppelcode Beheer
 
     fun generateNewCode(onComplete: (Result<String>) -> Unit) {
-        val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        val randomChars = (1..4).map { alphabet.random() }.joinToString("")
-        val newCode = "SPEL-$randomChars"
+        val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // 32 tekens (60-bit entropie bij 12 tekens)
+        val groups = (1..3).map {
+            (1..4).map { alphabet[secureRandom.nextInt(alphabet.length)] }.joinToString("")
+        }
+        val newCode = "SPEL-${groups.joinToString("-")}"
 
         _syncCode.value = newCode
         prefs.edit().putString(KEY_SYNC_CODE, newCode).apply()
@@ -218,8 +259,8 @@ class CloudSyncManager private constructor(private val context: Context) {
 
     fun connectWithCode(code: String, onComplete: (Result<String>) -> Unit) {
         val clean = code.trim().uppercase(Locale.getDefault())
-        if (clean.isEmpty()) {
-            onComplete(Result.failure(Exception("Voer een geldige koppelcode in.")))
+        if (!isValidSyncCode(clean)) {
+            onComplete(Result.failure(Exception("Ongeldige koppelcode. Gebruik alleen letters, cijfers en streepjes (bijv. SPEL-XXXX-XXXX-XXXX).")))
             return
         }
 
@@ -239,6 +280,51 @@ class CloudSyncManager private constructor(private val context: Context) {
         prefs.edit().remove(KEY_SYNC_CODE).apply()
         _lastSyncSummary.value = "Niet gekoppeld"
         prefs.edit().putString(KEY_LAST_SUMMARY, "Niet gekoppeld").apply()
+    }
+
+    fun deleteCloudVault(onComplete: (Result<String>) -> Unit) {
+        val code = cleanSyncCode
+        if (!isValidSyncCode(code)) {
+            onComplete(Result.failure(Exception("Geen geldige gekoppelde kluis gevonden.")))
+            return
+        }
+        val targetUrl = "$cleanDatabaseUrl/vaults/$code.json"
+        if (!targetUrl.startsWith("https://", ignoreCase = true)) {
+            onComplete(Result.failure(Exception("Onveilige database-URL.")))
+            return
+        }
+
+        _isSyncing.value = true
+        _lastErrorMessage.value = null
+        scope.launch {
+            val result = try {
+                val responseCode = httpDelete(targetUrl)
+                if (responseCode in 200..299 || responseCode == 404) {
+                    _syncCode.value = ""
+                    _lastSyncDate.value = null
+                    _lastSyncSummary.value = "Cloud-kluis definitief verwijderd"
+                    prefs.edit()
+                        .remove(KEY_SYNC_CODE)
+                        .remove(KEY_LAST_TIMESTAMP)
+                        .putString(KEY_LAST_SUMMARY, "Cloud-kluis definitief verwijderd")
+                        .apply()
+                    Result.success("Cloud-kluis $code is definitief van de server verwijderd.")
+                } else {
+                    val err = "Verwijderen mislukt met HTTP code $responseCode."
+                    _lastErrorMessage.value = err
+                    Result.failure(Exception(err))
+                }
+            } catch (e: Exception) {
+                _lastErrorMessage.value = e.localizedMessage
+                Result.failure(e)
+            } finally {
+                _isSyncing.value = false
+            }
+
+            withContext(Dispatchers.Main) {
+                onComplete(result)
+            }
+        }
     }
 
     // MARK: - Automatische Debounced Sync
@@ -292,7 +378,13 @@ class CloudSyncManager private constructor(private val context: Context) {
         _lastErrorMessage.value = null
 
         return try {
+            if (!isValidSyncCode(code)) {
+                return Result.failure(Exception("Ongeldige koppelcode."))
+            }
             val targetUrl = "$cleanDatabaseUrl/vaults/$code.json"
+            if (!targetUrl.startsWith("https://", ignoreCase = true)) {
+                return Result.failure(Exception("Alleen HTTPS-verbindingen zijn toegestaan."))
+            }
             val remoteJson = httpGet(targetUrl)
 
             if (remoteJson == null || remoteJson == "null" || remoteJson.trim().isEmpty()) {
@@ -396,8 +488,13 @@ class CloudSyncManager private constructor(private val context: Context) {
             val localDeletedIds = prefs.getStringSet(KEY_DELETED_IDS, emptySet())?.toList() ?: emptyList()
 
             val now = System.currentTimeMillis()
+            val appVersion = try {
+                context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.3.9"
+            } catch (_: Exception) {
+                "1.3.9"
+            }
             val payload = buildJsonObject {
-                put("appVersion", "1.3.3")
+                put("appVersion", appVersion)
                 put("exportDate", isoFormat.format(Date(now)))
                 put("lastUpdated", now)
                 put("lastUpdatedDevice", "Android")
@@ -533,6 +630,16 @@ class CloudSyncManager private constructor(private val context: Context) {
             writer.flush()
         }
 
+        return conn.responseCode
+    }
+
+    private fun httpDelete(urlString: String): Int {
+        val url = URL(urlString)
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "DELETE"
+            connectTimeout = 12000
+            readTimeout = 12000
+        }
         return conn.responseCode
     }
 

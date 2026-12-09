@@ -329,18 +329,42 @@ struct SettingsView: View {
                     }
                 }
 
-                // 3. Over GamesApp
-                Section(header: Label("Over GamesApp", systemImage: "info.circle.fill")) {
+                // 3. Over GamesApp & Privacy
+                Section(header: Label("Over GamesApp & Privacy", systemImage: "info.circle.fill")) {
+                    NavigationLink(destination: PrivacyDisclaimerView()) {
+                        HStack(spacing: 14) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 10)
+                                    .fill(Color.green.opacity(0.14))
+                                    .frame(width: 40, height: 40)
+                                Image(systemName: "hand.raised.fill")
+                                    .foregroundColor(.green)
+                                    .font(.system(size: 18))
+                            }
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Privacybeleid & Disclaimer")
+                                    .font(.headline)
+                                    .foregroundColor(.primary)
+
+                                Text("Gegevensopslag, cloud-verwijdering & merkrechten")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+
                     HStack {
                         Text("Versie")
                         Spacer()
-                        Text("\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.3.3") (iOS 18+)")
+                        Text("\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.3.9") (iOS 18+)")
                             .foregroundColor(.secondary)
                     }
                     HStack {
                         Text("Ondersteunde Spellen")
                         Spacer()
-                        Text("16 spellen (+ 2 tools)")
+                        Text("21 spellen (+ 2 tools)")
                             .foregroundColor(.secondary)
                     }
                 }

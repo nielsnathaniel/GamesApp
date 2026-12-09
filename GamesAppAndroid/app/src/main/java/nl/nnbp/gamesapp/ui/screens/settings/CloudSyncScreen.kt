@@ -66,6 +66,7 @@ fun CloudSyncScreen(
     var customDbUrlInput by remember(customDatabaseUrl) { mutableStateOf(customDatabaseUrl) }
     var isAdvancedExpanded by remember { mutableStateOf(false) }
     var showDisconnectDialog by remember { mutableStateOf(false) }
+    var showDeleteCloudDialog by remember { mutableStateOf(false) }
     var showHelpDialog by remember { mutableStateOf(false) }
     var testResultText by remember { mutableStateOf<String?>(null) }
     var isTestingConnection by remember { mutableStateOf(false) }
@@ -152,7 +153,7 @@ fun CloudSyncScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "JOUW KOPPELCODE",
                                     fontSize = 10.sp,
@@ -161,7 +162,7 @@ fun CloudSyncScreen(
                                 )
                                 Text(
                                     text = syncManager.cleanSyncCode,
-                                    fontSize = 26.sp,
+                                    fontSize = 18.sp,
                                     fontWeight = FontWeight.Black,
                                     fontFamily = FontFamily.Monospace,
                                     color = PrimaryBlue
@@ -229,6 +230,26 @@ fun CloudSyncScreen(
                             }
                         }
 
+                        if (syncManager.isLegacyShortCode) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(AccentOrange.copy(alpha = 0.14f))
+                                    .padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.Warning, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Je gebruikt nog een oudere korte code. Voor maximale veiligheid kun je beter ontkoppelen en een nieuwe, langere koppelcode aanmaken.",
+                                    fontSize = 11.sp,
+                                    color = AccentOrange
+                                )
+                            }
+                        }
+
                         Spacer(modifier = Modifier.height(14.dp))
 
                         // Nu Synchroniseren Knop
@@ -293,11 +314,23 @@ fun CloudSyncScreen(
                         TextButton(
                             onClick = { showDisconnectDialog = true },
                             modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                            colors = ButtonDefaults.textButtonColors(contentColor = AccentOrange)
                         ) {
                             Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Toestel Ontkoppelen")
+                        }
+
+                        // Cloud-kluis definitief verwijderen knop (AVG / Google Play / App Store)
+                        TextButton(
+                            onClick = { showDeleteCloudDialog = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !isSyncing,
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            Icon(Icons.Default.DeleteForever, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Cloud-kluis Definitief Verwijderen")
                         }
                     }
                 }
@@ -350,7 +383,7 @@ fun CloudSyncScreen(
                             OutlinedTextField(
                                 value = inputCode,
                                 onValueChange = { inputCode = it.uppercase(Locale.getDefault()) },
-                                placeholder = { Text("Bijv. SPEL-8429") },
+                                placeholder = { Text("Bijv. SPEL-8K4M-9P2X-7Q5R", fontSize = 12.sp) },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(10.dp),
@@ -577,8 +610,11 @@ fun CloudSyncScreen(
                             ) {
                                 Button(
                                     onClick = {
-                                        syncManager.updateCustomDatabaseUrl(customDbUrlInput)
-                                        Toast.makeText(context, "Eigen URL opgeslagen", Toast.LENGTH_SHORT).show()
+                                        if (syncManager.updateCustomDatabaseUrl(customDbUrlInput)) {
+                                            Toast.makeText(context, "Eigen HTTPS-URL opgeslagen", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Alleen beveiligde HTTPS-URL's (https://...) zijn toegestaan.", Toast.LENGTH_LONG).show()
+                                        }
                                     },
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(8.dp),
@@ -688,6 +724,39 @@ fun CloudSyncScreen(
         )
     }
 
+    // Dialoog: Cloud-kluis Definitief Verwijderen
+    if (showDeleteCloudDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteCloudDialog = false },
+            title = { Text("Cloud-kluis Definitief Verwijderen?") },
+            text = {
+                Text("Alle gegevens die onder koppelcode ${syncManager.cleanSyncCode} op de server staan worden permanent gewist. Gekoppelde apparaten kunnen daarna niet meer synchroniseren met deze code. Lokale data op dit toestel blijft bewaard.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteCloudDialog = false
+                        syncManager.deleteCloudVault { result ->
+                            result.onSuccess { msg ->
+                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            }.onFailure { err ->
+                                Toast.makeText(context, "Fout: ${err.localizedMessage}", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Definitief Verwijderen")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteCloudDialog = false }) {
+                    Text("Annuleren")
+                }
+            }
+        )
+    }
+
     // Dialoog: Firebase Stappenplan
     if (showHelpDialog) {
         AlertDialog(
@@ -697,7 +766,7 @@ fun CloudSyncScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("1. Ga naar console.firebase.google.com en maak een nieuw gratis project aan.")
                     Text("2. Klik in het linkermenu op 'Build' ➔ 'Realtime Database' en klik op 'Database maken' (kies europe-west1).")
-                    Text("3. Ga naar tabblad 'Rules' en stel in:\n{\n  \"rules\": {\n    \"vaults\": {\n      \"\$vault\": {\n        \".read\": true,\n        \".write\": true\n      }\n    }\n  }\n}")
+                    Text("3. Ga naar tabblad 'Rules' en stel in:\n{\n  \"rules\": {\n    \".read\": false,\n    \".write\": false,\n    \"vaults\": {\n      \"\$vault\": {\n        \".read\": \"\$vault.length >= 8 && \$vault.length <= 36\",\n        \".write\": \"\$vault.length >= 8 && \$vault.length <= 36\"\n      }\n    }\n  }\n}")
                     Text("4. Kopieer de database-URL (eindigt op .firebasedatabase.app) en plak deze bij Geavanceerde Database Instellingen.")
                 }
             },
