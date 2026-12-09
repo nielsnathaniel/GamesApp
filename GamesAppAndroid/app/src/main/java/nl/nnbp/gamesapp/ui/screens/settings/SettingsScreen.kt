@@ -55,6 +55,7 @@ fun SettingsScreen(
     var showDisputeDialog by remember { mutableStateOf(false) }
     var showBadgesDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
+    var showDisclaimerDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -392,9 +393,9 @@ fun SettingsScreen(
                 }
             }
 
-            // Over GamesApp & Privacy
+            // Privacy, Disclaimer & Over GamesApp
             item {
-                SectionTitle(title = "Over GamesApp & Privacy")
+                SectionTitle(title = "Privacy & Juridisch")
                 AppCard {
                     Row(
                         modifier = Modifier
@@ -416,8 +417,40 @@ fun SettingsScreen(
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
-                                Text("Privacybeleid & Disclaimer", fontWeight = FontWeight.Bold)
-                                Text("Gegevensopslag, cloud-verwijdering & merkrechten", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                                Text("Privacyverklaring", fontWeight = FontWeight.Bold)
+                                Text("Gegevensopslag, Cloud Sync & verwijderen", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                            }
+                        }
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showDisclaimerDialog = true }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(AccentOrange.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Gavel, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(20.dp))
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text("Disclaimer", fontWeight = FontWeight.Bold)
+                                Text("Onafhankelijke app — geen band met spelmakers", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                             }
                         }
                         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
@@ -434,7 +467,7 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Versie 1.3.9 • ${GameType.entries.size} spellen (+ 2 tools)\nVolledig lokaal opgeslagen met optionele versleutelde EU cloud-sync.",
+                        text = "Versie 1.3.9 • ${GameType.entries.size} spellen (+ 2 tools)\nGamesApp is een onafhankelijke scoreteller van NNtertainment en is op geen enkele manier verbonden met de makers of uitgevers van de spellen.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                     )
@@ -454,33 +487,33 @@ fun SettingsScreen(
     if (showPrivacyDialog) {
         AlertDialog(
             onDismissRequest = { showPrivacyDialog = false },
-            title = { Text("Privacybeleid & Disclaimer", fontWeight = FontWeight.Bold) },
+            title = { Text("Privacyverklaring", fontWeight = FontWeight.Bold) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Lokaal op jouw toestel", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("1. Geen account, tracking of advertenties", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text(
-                        "Standaard worden alle spelersnamen, potjes, scores en instellingen uitsluitend lokaal op je eigen apparaat opgeslagen. GamesApp bevat geen advertenties, analytics of tracking-SDK's.",
+                        "GamesApp (van NNtertainment) werkt volledig zonder gebruikersaccount of login en bevat geen advertenties, analytics, crash-tracking of tracking-SDK's van derden.",
                         fontSize = 12.sp
                     )
 
-                    Text("Optionele Online Synchronisatie", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("2. Lokale opslag & toestemmingen", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text(
-                        "Alleen wanneer je zelf een koppelcode aanmaakt of invult bij Online Synchronisatie worden de geselecteerde spelersnamen, scores en potjes via HTTPS opgeslagen in een Firebase Realtime Database in de EU (België, europe-west1).",
+                        "Standaard worden alle spelersnamen, potjes, scores, statistieken en instellingen uitsluitend lokaal op je eigen apparaat opgeslagen. De app vraagt geen gevoelige permissies zoals camera, microfoon, locatie, contacten of foto's.",
                         fontSize = 12.sp
                     )
 
-                    Text("Gegevens verwijderen", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("3. Optionele Online Synchronisatie", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text(
-                        "Lokale gegevens kun je wissen via Instellingen > Back-up & Export. Online cloud-gegevens verwijder je definitief van de server via Instellingen > Online Synchronisatie > Cloud-kluis Definitief Verwijderen.",
+                        "Alleen wanneer je zelf een koppelcode aanmaakt of invoert bij Online Synchronisatie, worden de geselecteerde spelersnamen, potjes, scores en tafelschikking versleuteld (HTTPS) opgeslagen in een Google Firebase Realtime Database in de EU (België, europe-west1). Je kunt per speler kiezen of die wordt uitgesloten.",
                         fontSize = 12.sp
                     )
 
-                    Text("Onafhankelijke Scoreteller (Disclaimer)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("4. Gegevens exporteren & verwijderen", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text(
-                        "GamesApp is een onafhankelijke, niet-officiële digitale scoreteller en hulp-app voor gezelschapsspellen en is niet verbonden met of goedgekeurd door de uitgevers van de genoemde bord- en kaartspellen. Alle merknamen behoren toe aan hun respectievelijke eigenaren.",
+                        "Lokale gegevens kun je exporteren (JSON) of wissen via Instellingen > Back-up & Export. Online cloud-gegevens verwijder je direct en definitief van de server via Instellingen > Online Synchronisatie > Cloud-kluis Definitief Verwijderen.",
                         fontSize = 12.sp
                     )
                 }
@@ -495,12 +528,53 @@ fun SettingsScreen(
                         context.startActivity(intent)
                     }
                 ) {
-                    Text("Online Privacybeleid")
+                    Text("Online Privacyverklaring")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showPrivacyDialog = false }) {
                     Text("Sluiten")
+                }
+            }
+        )
+    }
+
+    if (showDisclaimerDialog) {
+        AlertDialog(
+            onDismissRequest = { showDisclaimerDialog = false },
+            title = { Text("Disclaimer", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Geen enkele verbondenheid met spelmakers", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(
+                        "GamesApp (ontwikkeld door NNtertainment) is een volledig onafhankelijke, niet-officiële digitale scoreteller en hulpmiddel voor fysieke bord- en kaartspellen.",
+                        fontSize = 12.sp
+                    )
+                    Text(
+                        "Wij zijn op geen enkele manier verbonden met, gelieerd aan, goedgekeurd door of gesponsord door de makers, bedenkers, ontwerpers, uitgevers of merkhouders van de spellen die in deze app worden ondersteund.",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Text("Merknamen & auteursrechten", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(
+                        "Alle genoemde spelnamen, termen en handelsmerken zijn uitsluitend eigendom van hun respectievelijke makers, uitgevers en rechthebbenden. Ze worden uitsluitend gebruikt ter identificatie van de scoretelling voor fysieke spellen.",
+                        fontSize = 12.sp
+                    )
+
+                    Text("Hulpmiddel voor fysieke spellen", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(
+                        "GamesApp bevat geen digitaal speelbare versies van de spellen en vervangt het fysieke spel of de officiële spelregels niet. Aan regeloverzichten of berekeningen kunnen geen rechten worden ontleend.",
+                        fontSize = 12.sp
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDisclaimerDialog = false }) {
+                    Text("Begrepen")
                 }
             }
         )

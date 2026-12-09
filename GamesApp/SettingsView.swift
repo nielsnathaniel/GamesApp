@@ -329,8 +329,11 @@ struct SettingsView: View {
                     }
                 }
 
-                // 3. Over GamesApp & Privacy
-                Section(header: Label("Over GamesApp & Privacy", systemImage: "info.circle.fill")) {
+                // 3. Over GamesApp, Privacyverklaring & Disclaimer
+                Section(
+                    header: Label("Privacy & Juridisch", systemImage: "hand.raised.fill"),
+                    footer: Text("GamesApp is een onafhankelijke scoreteller van NNtertainment en is op geen enkele manier verbonden met de makers of uitgevers van de spellen.")
+                ) {
                     NavigationLink(destination: PrivacyDisclaimerView()) {
                         HStack(spacing: 14) {
                             ZStack {
@@ -343,11 +346,35 @@ struct SettingsView: View {
                             }
 
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("Privacybeleid & Disclaimer")
+                                Text("Privacyverklaring")
                                     .font(.headline)
                                     .foregroundColor(.primary)
 
-                                Text("Gegevensopslag, cloud-verwijdering & merkrechten")
+                                Text("Gegevensopslag, Cloud Sync & verwijderen")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+
+                    NavigationLink(destination: DisclaimerView()) {
+                        HStack(spacing: 14) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 10)
+                                    .fill(Color.orange.opacity(0.14))
+                                    .frame(width: 40, height: 40)
+                                Image(systemName: "exclamationmark.shield.fill")
+                                    .foregroundColor(.orange)
+                                    .font(.system(size: 18))
+                            }
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Disclaimer")
+                                    .font(.headline)
+                                    .foregroundColor(.primary)
+
+                                Text("Onafhankelijke app — geen band met spelmakers")
                                     .font(.caption)
                                     .foregroundColor(.secondary)
                             }
