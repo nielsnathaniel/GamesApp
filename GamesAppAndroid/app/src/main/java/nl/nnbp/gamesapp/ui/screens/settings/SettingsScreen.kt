@@ -523,7 +523,7 @@ fun SettingsScreen(
                     onClick = {
                         val intent = Intent(
                             Intent.ACTION_VIEW,
-                            Uri.parse("https://nielsnathaniel.github.io/GamesApp/privacy-policy.html")
+                            Uri.parse("https://www.nntertainment.nl/privacy/gamesapp.html")
                         )
                         context.startActivity(intent)
                     }

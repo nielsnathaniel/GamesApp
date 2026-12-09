@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct PrivacyDisclaimerView: View {
-    private let privacyPolicyUrl = URL(string: "https://nielsnathaniel.github.io/GamesApp/privacy-policy.html")!
+    private let privacyPolicyUrl = URL(string: "https://www.nntertainment.nl/privacy/gamesapp.html")!
 
     var body: some View {
         List {
