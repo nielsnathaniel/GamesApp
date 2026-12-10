@@ -43,7 +43,9 @@ data class PlayerBadge(
     val subtitle: String,
     val iconName: String,
     val colorHex: Long,
-    val isUnlocked: Boolean = true
+    val isUnlocked: Boolean = true,
+    val category: String = "Winnaars",
+    val progressText: String = ""
 )
 
 data class GamePlayerStat(

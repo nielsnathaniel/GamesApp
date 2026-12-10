@@ -4,6 +4,7 @@ struct AchievementsOverviewView: View {
     @ObservedObject private var scoreManager = ScoreManager.shared
     @State private var selectedPlayer: String = ""
     @State private var filterMode: AchievementFilter = .all
+    @State private var selectedCategory: AchievementCategory? = nil
 
     enum AchievementFilter: String, CaseIterable, Identifiable {
         case all = "Alle"
@@ -25,13 +26,15 @@ struct AchievementsOverviewView: View {
     }
 
     private var filteredAchievements: [PlayerAchievementProgress] {
-        switch filterMode {
-        case .all:
-            return achievements
-        case .unlocked:
-            return achievements.filter { $0.isUnlocked }
-        case .locked:
-            return achievements.filter { !$0.isUnlocked }
+        achievements.filter { item in
+            let matchesStatus: Bool
+            switch filterMode {
+            case .all: matchesStatus = true
+            case .unlocked: matchesStatus = item.isUnlocked
+            case .locked: matchesStatus = !item.isUnlocked
+            }
+            let matchesCategory = selectedCategory == nil || item.achievement.category == selectedCategory
+            return matchesStatus && matchesCategory
         }
     }
 
@@ -39,53 +42,58 @@ struct AchievementsOverviewView: View {
         achievements.filter { $0.isUnlocked }.count
     }
 
+    private var unlockedLoserCount: Int {
+        achievements.filter { $0.isUnlocked && $0.achievement.category == .losers }.count
+    }
+
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    // Spelerkiezer Chips
-                    playerSelectorChips
+        ScrollView {
+            VStack(spacing: 14) {
+                // Spelerkiezer Chips
+                playerSelectorChips
 
-                    // Voortgang banner
-                    progressBanner
+                // Voortgang banner
+                progressBanner
 
-                    // Filter switch
-                    Picker("Filter", selection: $filterMode) {
-                        ForEach(AchievementFilter.allCases) { filter in
-                            Text(filter.rawValue).tag(filter)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal)
+                // Categorie Chips (Alle / Winnaars / Pechvogels / Spelavond / Spellen)
+                categoryFilterChips
 
-                    // Badges Grid
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                        ForEach(filteredAchievements) { item in
-                            achievementCard(item)
-                        }
-                    }
-                    .padding(.horizontal)
-
-                    if filteredAchievements.isEmpty {
-                        VStack(spacing: 8) {
-                            Image(systemName: "medal.star")
-                                .font(.system(size: 32))
-                                .foregroundColor(.secondary)
-                            Text("Geen badges in deze categorie")
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
-                        }
-                        .padding(.vertical, 30)
+                // Status filter switch
+                Picker("Filter", selection: $filterMode) {
+                    ForEach(AchievementFilter.allCases) { filter in
+                        Text(filter.rawValue).tag(filter)
                     }
                 }
-                .padding(.vertical)
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+
+                // Badges Grid
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                    ForEach(filteredAchievements) { item in
+                        achievementCard(item)
+                    }
+                }
+                .padding(.horizontal)
+
+                if filteredAchievements.isEmpty {
+                    VStack(spacing: 8) {
+                        Image(systemName: "medal.star")
+                            .font(.system(size: 32))
+                            .foregroundColor(.secondary)
+                        Text("Geen badges in deze categorie")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                    }
+                    .padding(.vertical, 30)
+                }
             }
-            .navigationTitle("Bordspel Badges")
-            .navigationBarTitleDisplayMode(.inline)
-            .onAppear {
-                if selectedPlayer.isEmpty, let first = scoreManager.savedPlayerNames.first {
-                    selectedPlayer = first
-                }
+            .padding(.vertical)
+        }
+        .navigationTitle("Bordspel Badges")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            if selectedPlayer.isEmpty, let first = scoreManager.savedPlayerNames.first {
+                selectedPlayer = first
             }
         }
     }
@@ -115,6 +123,44 @@ struct AchievementsOverviewView: View {
                 }
             }
             .padding(.horizontal)
+        }
+    }
+
+    // MARK: - Category Filter Chips
+    private var categoryFilterChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                categoryChip(title: "✨ Alles", isSelected: selectedCategory == nil, color: .blue) {
+                    selectedCategory = nil
+                }
+
+                ForEach(AchievementCategory.allCases) { cat in
+                    categoryChip(
+                        title: "\(cat.emoji) \(cat.rawValue)",
+                        isSelected: selectedCategory == cat,
+                        color: cat.accentColor
+                    ) {
+                        selectedCategory = cat
+                    }
+                }
+            }
+            .padding(.horizontal)
+        }
+    }
+
+    private func categoryChip(title: String, isSelected: Bool, color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: {
+            HapticManager.shared.light()
+            action()
+        }) {
+            Text(title)
+                .font(.caption)
+                .fontWeight(isSelected ? .bold : .medium)
+                .foregroundColor(isSelected ? .white : .primary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(isSelected ? color : Color(UIColor.secondarySystemBackground))
+                .clipShape(Capsule())
         }
     }
 
@@ -155,10 +201,19 @@ struct AchievementsOverviewView: View {
                     .font(.headline)
                     .fontWeight(.bold)
 
-                Text(unlockedCount == achievements.count ? "🏆 Alle badges ontgrendeld! Een echte grootmeester." : "Speel spellen om meer medailles en badges te ontgrendelen!")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if unlockedCount == achievements.count {
+                    Text("🏆 Alle badges ontgrendeld! Zowel grootmeester als top-pechvogel.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                } else if unlockedLoserCount >= 3 {
+                    Text("💀 Al \(unlockedLoserCount) pechvogel-badges verzameld — winnen is ook maar bijzaak!")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                } else {
+                    Text("Verzamel winnaars-, pechvogel- en grappige spelavond-badges!")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
             }
 
             Spacer()
@@ -171,21 +226,24 @@ struct AchievementsOverviewView: View {
 
     // MARK: - Achievement Card
     private func achievementCard(_ item: PlayerAchievementProgress) -> some View {
-        VStack(spacing: 10) {
+        let accent = item.achievement.category.accentColor
+        let isLoser = item.achievement.category == .losers
+
+        return VStack(spacing: 10) {
             ZStack {
                 Circle()
-                    .fill(item.isUnlocked ? Color.yellow.opacity(0.18) : Color.gray.opacity(0.12))
+                    .fill(item.isUnlocked ? accent.opacity(0.18) : Color.gray.opacity(0.12))
                     .frame(width: 54, height: 54)
 
                 Text(item.achievement.icon)
                     .font(.system(size: 28))
                     .grayscale(item.isUnlocked ? 0.0 : 0.9)
-                    .opacity(item.isUnlocked ? 1.0 : 0.5)
+                    .opacity(item.isUnlocked ? 1.0 : 0.45)
 
                 if item.isUnlocked {
-                    Image(systemName: "checkmark.seal.fill")
+                    Image(systemName: isLoser ? "sparkles" : "checkmark.seal.fill")
                         .font(.system(size: 14))
-                        .foregroundColor(.yellow)
+                        .foregroundColor(accent)
                         .offset(x: 18, y: -18)
                 }
             }
@@ -196,24 +254,27 @@ struct AchievementsOverviewView: View {
                     .multilineTextAlignment(.center)
                     .foregroundColor(item.isUnlocked ? .primary : .secondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
 
-                Text(item.achievement.game)
+                Text("\(item.achievement.category.emoji) \(item.achievement.game)")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundColor(item.isUnlocked ? .blue : .secondary.opacity(0.7))
+                    .foregroundColor(item.isUnlocked ? accent : .secondary.opacity(0.7))
 
                 Text(item.achievement.description)
                     .font(.system(size: 10))
                     .multilineTextAlignment(.center)
                     .foregroundColor(.secondary)
                     .lineLimit(3)
-                    .frame(height: 38, alignment: .top)
+                    .frame(height: 40, alignment: .top)
 
                 Text(item.progressText)
                     .font(.system(size: 9, weight: .bold))
-                    .foregroundColor(item.isUnlocked ? .green : .secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .foregroundColor(item.isUnlocked ? (isLoser ? .pink : .green) : .secondary)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(item.isUnlocked ? Color.green.opacity(0.12) : Color(UIColor.tertiarySystemFill))
+                    .background(item.isUnlocked ? (isLoser ? Color.pink.opacity(0.12) : Color.green.opacity(0.12)) : Color(UIColor.tertiarySystemFill))
                     .clipShape(Capsule())
             }
         }
@@ -223,12 +284,14 @@ struct AchievementsOverviewView: View {
         .cornerRadius(14)
         .overlay(
             RoundedRectangle(cornerRadius: 14)
-                .stroke(item.isUnlocked ? Color.yellow.opacity(0.4) : Color.clear, lineWidth: 1.5)
+                .stroke(item.isUnlocked ? accent.opacity(0.45) : Color.clear, lineWidth: 1.5)
         )
-        .shadow(color: item.isUnlocked ? Color.yellow.opacity(0.15) : Color.black.opacity(0.04), radius: 6, x: 0, y: 3)
+        .shadow(color: item.isUnlocked ? accent.opacity(0.14) : Color.black.opacity(0.04), radius: 6, x: 0, y: 3)
     }
 }
 
 #Preview {
-    AchievementsOverviewView()
+    NavigationStack {
+        AchievementsOverviewView()
+    }
 }

@@ -36,7 +36,7 @@ struct SettingsView: View {
                                     .font(.headline)
                                     .foregroundColor(.primary)
 
-                                Text("Prestaties, medailles & zegereeksen")
+                                Text("33 winnaars-, verliezers- & fun-badges")
                                     .font(.caption)
                                     .foregroundColor(.secondary)
                             }

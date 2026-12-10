@@ -1346,13 +1346,70 @@ class ScoreManager: ObservableObject {
             ))
         }
 
-        // 3. Winpercentage
+        // 3. Winpercentage & Pechvogel-profiel
         if stats.totalGames >= 5 && stats.winRate >= 60.0 {
             badges.append(PlayerBadge(
                 title: "Scherpschutter",
                 subtitle: "\(Int(stats.winRate.rounded()))% winrate (\(stats.totalWins) zeges)",
                 icon: "target",
                 color: .green
+            ))
+        } else if stats.totalGames >= 5 && stats.winRate <= 20.0 {
+            badges.append(PlayerBadge(
+                title: "Spelavond Sponsor 💸",
+                subtitle: "\(Int(stats.winRate.rounded()))% winrate — jij betaalt de chips!",
+                icon: "banknote.fill",
+                color: .pink
+            ))
+        }
+
+        // 3b. Verliesreeks & Rode Lantaarn (grappige verliezers-badges)
+        let pNorm = playerName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let chronoGames = playedGames
+            .filter { $0.playerNamesList.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == pNorm }) }
+            .sorted { $0.date < $1.date }
+        var curLoss = 0
+        var bestLoss = 0
+        var lastPlaceCount = 0
+        for g in chronoGames {
+            if !didPlayerWin(game: g, playerName: playerName) {
+                curLoss += 1
+                bestLoss = max(bestLoss, curLoss)
+                if g.scores.count >= 3,
+                   let myScore = g.scores.first(where: { $0.playerName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == pNorm }) {
+                    let lowest = isLowestScoreWins(for: g.gameName)
+                    let vals = g.scores.map { $0.score }
+                    if let minV = vals.min(), let maxV = vals.max(), minV != maxV {
+                        if myScore.score == (lowest ? maxV : minV) {
+                            lastPlaceCount += 1
+                        }
+                    }
+                }
+            } else {
+                curLoss = 0
+            }
+        }
+        if curLoss >= 3 {
+            badges.append(PlayerBadge(
+                title: "In een Dipje 📉",
+                subtitle: "Al \(curLoss)x op rij verloren — volgende keer beter!",
+                icon: "chart.line.downtrend.xyaxis",
+                color: .red
+            ))
+        } else if bestLoss >= 5 {
+            badges.append(PlayerBadge(
+                title: "Verliesreeks-Legende 🪦",
+                subtitle: "Record van \(bestLoss)x op rij verloren",
+                icon: "exclamationmark.triangle.fill",
+                color: .pink
+            ))
+        }
+        if lastPlaceCount >= 3 {
+            badges.append(PlayerBadge(
+                title: "Rode Lantaarn-Drager 🏮",
+                subtitle: "\(lastPlaceCount)x op de allerlaatste plek geëindigd",
+                icon: "flame.circle.fill",
+                color: .orange
             ))
         }
 

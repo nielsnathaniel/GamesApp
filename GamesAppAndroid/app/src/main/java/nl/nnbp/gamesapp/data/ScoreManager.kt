@@ -1025,113 +1025,473 @@ class ScoreManager private constructor(private val context: Context) {
         val norm = playerName.trim().lowercase()
         val playerGames = _playedGames.value.filter { g -> g.playerNamesList.any { it.trim().lowercase() == norm } }
         val totalGames = playerGames.size
-        val totalWins = playerGames.count { didPlayerWin(it, playerName) }
+        val wonGames = playerGames.filter { didPlayerWin(it, playerName) }
+        val totalWins = wonGames.size
         val streaks = playerStreaks(playerName)
         val bestStreak = streaks.second
         val winRate = if (totalGames > 0) (totalWins.toDouble() / totalGames.toDouble()) * 100.0 else 0.0
 
-        val wonGames = playerGames.filter { didPlayerWin(it, playerName) }
-        val wonGameNames = wonGames.map { it.gameName.lowercase() }
-
-        var juisteBalzakken = 0
-        playerGames.filter { it.gameName.equals("balzakken", ignoreCase = true) }.forEach { g ->
-            g.scores.firstOrNull { it.playerName.trim().lowercase() == norm }?.let {
-                juisteBalzakken += it.juisteBalzakken
+        // Verliesreeks (chronologisch)
+        val chronoGames = playerGames.sortedBy { it.timestamp }
+        var curLossStreak = 0
+        var bestLossStreak = 0
+        for (g in chronoGames) {
+            if (!didPlayerWin(g, playerName)) {
+                curLossStreak++
+                if (curLossStreak > bestLossStreak) bestLossStreak = curLossStreak
+            } else {
+                curLossStreak = 0
             }
         }
 
-        val teamWins = playerGames.count { g ->
-            val teams = g.teams
-            if (!teams.isNullOrEmpty()) {
-                val myTeam = teams.firstOrNull { t -> t.playerNames.any { it.trim().lowercase() == norm } }
-                myTeam != null && didPlayerWin(g, playerName)
-            } else false
+        fun isLastPlace(g: PlayedGame): Boolean {
+            if (g.scores.size < 3 || didPlayerWin(g, playerName)) return false
+            val myScore = g.scores.firstOrNull { it.playerName.trim().lowercase() == norm } ?: return false
+            val vals = g.scores.map { it.score }
+            val minV = vals.minOrNull() ?: return false
+            val maxV = vals.maxOrNull() ?: return false
+            if (minV == maxV) return false
+            val worst = if (isLowestScoreWins(g.gameName)) maxV else minV
+            return myScore.score == worst
+        }
+
+        fun isSecondPlace(g: PlayedGame): Boolean {
+            if (g.scores.size < 3 || didPlayerWin(g, playerName)) return false
+            val myScore = g.scores.firstOrNull { it.playerName.trim().lowercase() == norm } ?: return false
+            val lowest = isLowestScoreWins(g.gameName)
+            val distinctSorted = g.scores.map { it.score }.distinct().let { list ->
+                if (lowest) list.sorted() else list.sortedDescending()
+            }
+            return distinctSorted.size >= 2 && myScore.score == distinctSorted[1]
+        }
+
+        val lastPlaceCount = playerGames.count { isLastPlace(it) }
+        val secondPlaceCount = playerGames.count { isSecondPlace(it) }
+
+        val lostByOneGame = playerGames.firstOrNull { g ->
+            if (g.scores.size < 2 || didPlayerWin(g, playerName)) return@firstOrNull false
+            val myScore = g.scores.firstOrNull { it.playerName.trim().lowercase() == norm } ?: return@firstOrNull false
+            val winScore = g.scores.firstOrNull { it.isWinner } ?: return@firstOrNull false
+            kotlin.math.abs(myScore.score - winScore.score) == 1
+        }
+
+        val flyingStartGame = wonGames.firstOrNull { g ->
+            val r1 = g.scoreProgression?.filter { it.round == 1 } ?: return@firstOrNull false
+            if (r1.size < 2) return@firstOrNull false
+            val lowest = isLowestScoreWins(g.gameName)
+            val leader = if (lowest) r1.minByOrNull { it.cumulativeScore } else r1.maxByOrNull { it.cumulativeScore }
+            leader?.playerName?.trim()?.lowercase() == norm
+        }
+
+        val comebackGame = wonGames.firstOrNull { g ->
+            val r1 = g.scoreProgression?.filter { it.round == 1 } ?: return@firstOrNull false
+            if (r1.size < 2) return@firstOrNull false
+            val lowest = isLowestScoreWins(g.gameName)
+            val vals = r1.map { it.cumulativeScore }
+            val minV = vals.minOrNull() ?: return@firstOrNull false
+            val maxV = vals.maxOrNull() ?: return@firstOrNull false
+            if (minV == maxV) return@firstOrNull false
+            val worstR1 = if (lowest) maxV else minV
+            val myR1 = r1.firstOrNull { it.playerName.trim().lowercase() == norm } ?: return@firstOrNull false
+            myR1.cumulativeScore == worstR1
+        }
+
+        val chokeGame = playerGames.firstOrNull { g ->
+            if (didPlayerWin(g, playerName)) return@firstOrNull false
+            val r1 = g.scoreProgression?.filter { it.round == 1 } ?: return@firstOrNull false
+            if (r1.size < 2) return@firstOrNull false
+            val lowest = isLowestScoreWins(g.gameName)
+            val vals = r1.map { it.cumulativeScore }
+            val minV = vals.minOrNull() ?: return@firstOrNull false
+            val maxV = vals.maxOrNull() ?: return@firstOrNull false
+            if (minV == maxV) return@firstOrNull false
+            val bestR1 = if (lowest) minV else maxV
+            val myR1 = r1.firstOrNull { it.playerName.trim().lowercase() == norm } ?: return@firstOrNull false
+            myR1.cumulativeScore == bestR1
+        }
+
+        val nightOwlGame = wonGames.firstOrNull { g ->
+            val cal = java.util.Calendar.getInstance().apply { timeInMillis = g.timestamp }
+            val hour = cal.get(java.util.Calendar.HOUR_OF_DAY)
+            hour in 0..4
+        }
+
+        val zeroPointGame = playerGames.firstOrNull { g ->
+            if (isLowestScoreWins(g.gameName) || g.scores.size < 2) return@firstOrNull false
+            val myScore = g.scores.firstOrNull { it.playerName.trim().lowercase() == norm } ?: return@firstOrNull false
+            myScore.score <= 0
+        }
+
+        val maxGamesOneDay = playerGames.groupBy { g ->
+            val cal = java.util.Calendar.getInstance().apply { timeInMillis = g.timestamp }
+            "${cal.get(java.util.Calendar.YEAR)}-${cal.get(java.util.Calendar.DAY_OF_YEAR)}"
+        }.values.maxOfOrNull { it.size } ?: 0
+
+        val distinctPlayedGames = playerGames.map { it.gameName.lowercase() }.distinct().size
+        val distinctWonGames = wonGames.map { it.gameName.lowercase() }.distinct().size
+
+        val teamWins = wonGames.count { g ->
+            !g.teams.isNullOrEmpty() ||
+                g.gameName.lowercase().let { it.contains("30 second") || it.contains("cranium") || it.contains("keezen") }
+        }
+
+        val maxJuisteBalzakkenInOneGame = playerGames
+            .filter { it.gameName.lowercase().contains("balzak") }
+            .mapNotNull { g -> g.scores.firstOrNull { it.playerName.trim().lowercase() == norm }?.juisteBalzakken }
+            .maxOrNull() ?: 0
+
+        val totalFouteBalzakken = playerGames
+            .filter { it.gameName.lowercase().contains("balzak") }
+            .sumOf { g -> g.scores.firstOrNull { it.playerName.trim().lowercase() == norm }?.fouteBalzakken ?: 0 }
+
+        val bestRegenwormen = playerGames
+            .filter { it.gameName.lowercase().contains("regenworm") }
+            .mapNotNull { g -> g.scores.firstOrNull { it.playerName.trim().lowercase() == norm }?.score }
+            .maxOrNull()
+
+        val hasZeroWorms = playerGames
+            .filter { it.gameName.lowercase().contains("regenworm") }
+            .any { g -> g.scores.firstOrNull { it.playerName.trim().lowercase() == norm }?.score == 0 }
+
+        val bestQwixxWin = wonGames
+            .filter { it.gameName.lowercase().contains("qwixx") }
+            .mapNotNull { g -> g.scores.firstOrNull { it.playerName.trim().lowercase() == norm }?.score }
+            .maxOrNull()
+
+        val worstQwixxScore = playerGames
+            .filter { it.gameName.lowercase().contains("qwixx") }
+            .mapNotNull { g -> g.scores.firstOrNull { it.playerName.trim().lowercase() == norm }?.score }
+            .minOrNull()
+
+        val bestTicketWin = wonGames
+            .filter { it.gameName.lowercase().contains("ticket") }
+            .mapNotNull { g -> g.scores.firstOrNull { it.playerName.trim().lowercase() == norm }?.score }
+            .maxOrNull()
+
+        val bestCrockinole = playerGames
+            .filter { it.gameName.lowercase().contains("crok") }
+            .mapNotNull { g -> g.scores.firstOrNull { it.playerName.trim().lowercase() == norm }?.score }
+            .maxOrNull()
+
+        val hasBrainWin = wonGames.any { g ->
+            g.gameName.contains("30 Seconds", ignoreCase = true) || g.gameName.contains("Cranium", ignoreCase = true)
+        }
+
+        val bestQuickstopWin = wonGames
+            .filter { it.gameName.lowercase().contains("quickstop") }
+            .mapNotNull { g -> g.scores.firstOrNull { it.playerName.trim().lowercase() == norm }?.score }
+            .minOrNull()
+
+        val partyFlopGame = playerGames.firstOrNull { g ->
+            if (didPlayerWin(g, playerName)) return@firstOrNull false
+            val n = g.gameName.lowercase()
+            n.contains("valse motten") || n.contains("lama") || n.contains("bokken")
         }
 
         return listOf(
+            // 🏆 WINNAARS (8)
             PlayerBadge(
-                title = "Eerste Winst",
-                subtitle = "Win je allereerste bordspel",
+                title = "Eerste Bloed",
+                subtitle = "Win je allereerste potje",
                 iconName = "🏆",
                 colorHex = 0xFFFFD700L,
-                isUnlocked = totalWins >= 1
+                isUnlocked = totalWins >= 1,
+                category = "Winnaars",
+                progressText = if (totalWins >= 1) "${totalWins}x gewonnen!" else "0 / 1 winst"
             ),
             PlayerBadge(
-                title = "Spelkampioen",
-                subtitle = "Win minstens 5 spellen",
-                iconName = "👑",
-                colorHex = 0xFFFF9500L,
-                isUnlocked = totalWins >= 5
-            ),
-            PlayerBadge(
-                title = "Op Dreef",
+                title = "Streak Master",
                 subtitle = "Win minstens 3 potjes op rij",
-                iconName = "⚡️",
-                colorHex = 0xFF007AFFL,
-                isUnlocked = bestStreak >= 3
+                iconName = "🔥",
+                colorHex = 0xFFFF9500L,
+                isUnlocked = bestStreak >= 3,
+                category = "Winnaars",
+                progressText = if (bestStreak >= 3) "$bestStreak op rij!" else "$bestStreak / 3 op rij"
             ),
             PlayerBadge(
-                title = "Bordspelveteraan",
-                subtitle = "Speel minstens 10 spellen",
-                iconName = "🎖️",
-                colorHex = 0xFF8E8E93L,
-                isUnlocked = totalGames >= 10
+                title = "Onstopbaar!",
+                subtitle = "Win 5 potjes achter elkaar — wie stopt jou?",
+                iconName = "🚀",
+                colorHex = 0xFFFF5722L,
+                isUnlocked = bestStreak >= 5,
+                category = "Winnaars",
+                progressText = if (bestStreak >= 5) "$bestStreak op rij! 🔥" else "$bestStreak / 5 op rij"
             ),
             PlayerBadge(
-                title = "Kennisgigant",
-                subtitle = "Winst in 30 Seconds of Cranium",
-                iconName = "🧠",
-                colorHex = 0xFFAF52DEL,
-                isUnlocked = wonGameNames.any { it.contains("30 second") || it.contains("cranium") }
+                title = "De Vliegende Start",
+                subtitle = "Win een potje waarin je vanaf ronde 1 aan kop stond",
+                iconName = "🥇",
+                colorHex = 0xFFFFC107L,
+                isUnlocked = flyingStartGame != null,
+                category = "Winnaars",
+                progressText = flyingStartGame?.let { "Aan kop in ${it.gameName}!" } ?: "Nog niet behaald"
             ),
             PlayerBadge(
-                title = "Balzakkoning",
-                subtitle = "Minstens 3 juiste Balzakken geroepen",
-                iconName = "🦹‍♂️",
-                colorHex = 0xFFE53935L,
-                isUnlocked = juisteBalzakken >= 3
-            ),
-            PlayerBadge(
-                title = "Sluwe Vos",
-                subtitle = "Winst in Beverbende of Love Letter",
-                iconName = "🦊",
-                colorHex = 0xFFFF7043L,
-                isUnlocked = wonGameNames.any { it.contains("beverbende") || it.contains("love letter") }
-            ),
-            PlayerBadge(
-                title = "Wormenvanger",
-                subtitle = "Overwinning in Regenwormen",
-                iconName = "🐛",
-                colorHex = 0xFF43A047L,
-                isUnlocked = wonGameNames.any { it.contains("regenworm") }
-            ),
-            PlayerBadge(
-                title = "Spoorwegbaron",
-                subtitle = "Overwinning in Ticket to Ride",
-                iconName = "🚂",
-                colorHex = 0xFF00ACC1L,
-                isUnlocked = wonGameNames.any { it.contains("ticket to ride") }
-            ),
-            PlayerBadge(
-                title = "Dobbelmeester",
-                subtitle = "Winst in Qwixx of Pig Hole",
-                iconName = "🎲",
-                colorHex = 0xFF3949ABL,
-                isUnlocked = wonGameNames.any { it.contains("qwixx") || it.contains("pig hole") }
-            ),
-            PlayerBadge(
-                title = "Gouden Duo",
-                subtitle = "Win minstens 3 teamspellen",
-                iconName = "🤝",
-                colorHex = 0xFFFFB300L,
-                isUnlocked = teamWins >= 3
+                title = "Comeback Kid",
+                subtitle = "Stond na ronde 1 onderaan, maar won het potje alsnog!",
+                iconName = "🦸",
+                colorHex = 0xFF00C853L,
+                isUnlocked = comebackGame != null,
+                category = "Winnaars",
+                progressText = comebackGame?.let { "Comeback in ${it.gameName}!" } ?: "Nog niet behaald"
             ),
             PlayerBadge(
                 title = "Grootmeester",
-                subtitle = "Minimaal 50% winrate over 5+ spellen",
+                subtitle = "Minstens 50% winrate over 10 of meer potjes",
                 iconName = "💎",
-                colorHex = 0xFF00C853L,
-                isUnlocked = totalGames >= 5 && winRate >= 50.0
+                colorHex = 0xFF00BFA5L,
+                isUnlocked = totalGames >= 10 && winRate >= 50.0,
+                category = "Winnaars",
+                progressText = "${totalGames}/10 potjes • ${winRate.toInt()}%"
+            ),
+            PlayerBadge(
+                title = "Nachtbraker",
+                subtitle = "Win een gezellig potje na middernacht (00:00 - 05:00)",
+                iconName = "🌙",
+                colorHex = 0xFF5C6BC0L,
+                isUnlocked = nightOwlGame != null,
+                category = "Winnaars",
+                progressText = if (nightOwlGame != null) "Middernacht-zege!" else "Nog niet behaald"
+            ),
+            PlayerBadge(
+                title = "Alleseter",
+                subtitle = "Win minstens 5 verschillende bord- of kaartspellen",
+                iconName = "🌈",
+                colorHex = 0xFFAB47BCL,
+                isUnlocked = distinctWonGames >= 5,
+                category = "Winnaars",
+                progressText = "$distinctWonGames / 5 spellen"
+            ),
+
+            // 💀 PECHVOGELS & VERLIEZERS (10)
+            PlayerBadge(
+                title = "De Rode Lantaarn",
+                subtitle = "Eindig op de allerlaatste plek (bij 3+ spelers)",
+                iconName = "🏮",
+                colorHex = 0xFFE91E63L,
+                isUnlocked = lastPlaceCount >= 1,
+                category = "Pechvogels",
+                progressText = if (lastPlaceCount >= 1) "${lastPlaceCount}x laatste plek!" else "Nog nooit laatste!"
+            ),
+            PlayerBadge(
+                title = "Koning van de Bodem",
+                subtitle = "Eindig 5 keer of vaker helemaal onderaan. Iemand moet het doen!",
+                iconName = "🪣",
+                colorHex = 0xFFD81B60L,
+                isUnlocked = lastPlaceCount >= 5,
+                category = "Pechvogels",
+                progressText = "$lastPlaceCount / 5x laatste"
+            ),
+            PlayerBadge(
+                title = "In een Dipje",
+                subtitle = "Verlies 3 potjes op rij. Volgende keer beter...",
+                iconName = "📉",
+                colorHex = 0xFFEF5350L,
+                isUnlocked = bestLossStreak >= 3,
+                category = "Pechvogels",
+                progressText = "$bestLossStreak / 3 op rij"
+            ),
+            PlayerBadge(
+                title = "Verliesreeks-Legende",
+                subtitle = "Verlies 5 potjes op rij zonder één keer te winnen",
+                iconName = "🪦",
+                colorHex = 0xFFC62828L,
+                isUnlocked = bestLossStreak >= 5,
+                category = "Pechvogels",
+                progressText = "$bestLossStreak / 5 op rij"
+            ),
+            PlayerBadge(
+                title = "Eeuwige Tweede",
+                subtitle = "Eindig 3 keer of vaker op de 2e plek zonder te winnen",
+                iconName = "🥈",
+                colorHex = 0xFF90A4AEL,
+                isUnlocked = secondPlaceCount >= 3,
+                category = "Pechvogels",
+                progressText = "$secondPlaceCount / 3x tweede"
+            ),
+            PlayerBadge(
+                title = "Net Niet...",
+                subtitle = "Verlies een potje met slechts 1 punt verschil van de winnaar!",
+                iconName = "🤏",
+                colorHex = 0xFFFF7043L,
+                isUnlocked = lostByOneGame != null,
+                category = "Pechvogels",
+                progressText = lostByOneGame?.let { "1 pt tekort in ${it.gameName}!" } ?: "Nog niet behaald"
+            ),
+            PlayerBadge(
+                title = "De Weggever",
+                subtitle = "Stond na ronde 1 op de 1e plek, maar gaf de winst toch weg!",
+                iconName = "🫠",
+                colorHex = 0xFFEC407AL,
+                isUnlocked = chokeGame != null,
+                category = "Pechvogels",
+                progressText = chokeGame?.let { "Weggegeven in ${it.gameName}!" } ?: "Nog niet behaald"
+            ),
+            PlayerBadge(
+                title = "Nul op het Rekest",
+                subtitle = "Eindig een punten-spel met 0 (of minder!) punten",
+                iconName = "🥚",
+                colorHex = 0xFFFFB74DL,
+                isUnlocked = zeroPointGame != null,
+                category = "Pechvogels",
+                progressText = zeroPointGame?.let { "0 pt in ${it.gameName}!" } ?: "Nog niet behaald"
+            ),
+            PlayerBadge(
+                title = "Spelavond Sponsor",
+                subtitle = "Speel 5+ potjes met ≤ 20% winrate. Jij betaalt de chips!",
+                iconName = "💸",
+                colorHex = 0xFFF06292L,
+                isUnlocked = totalGames >= 5 && winRate <= 20.0,
+                category = "Pechvogels",
+                progressText = "${totalGames}/5 potjes • ${winRate.toInt()}%"
+            ),
+            PlayerBadge(
+                title = "Meedoen is Belangrijker",
+                subtitle = "Speel 10+ potjes met hooguit 1 winst. De gezelligheid telt!",
+                iconName = "🤡",
+                colorHex = 0xFFBA68C8L,
+                isUnlocked = totalGames >= 10 && totalWins <= 1,
+                category = "Pechvogels",
+                progressText = "$totalGames/10 potjes ($totalWins winst)"
+            ),
+
+            // 🎉 SPELAVOND (4)
+            PlayerBadge(
+                title = "Spelavond Marathon",
+                subtitle = "Speel 5 of meer potjes op één enkele dag",
+                iconName = "☕️",
+                colorHex = 0xFF29B6F6L,
+                isUnlocked = maxGamesOneDay >= 5,
+                category = "Spelavond",
+                progressText = "$maxGamesOneDay / 5 op 1 dag"
+            ),
+            PlayerBadge(
+                title = "Tafel Veteraan",
+                subtitle = "Speel in totaal minstens 25 potjes",
+                iconName = "🎖️",
+                colorHex = 0xFF42A5F5L,
+                isUnlocked = totalGames >= 25,
+                category = "Spelavond",
+                progressText = "$totalGames / 25 potjes"
+            ),
+            PlayerBadge(
+                title = "Gouden Duo",
+                subtitle = "Win minstens 3 teamspellen (30 Seconds, Cranium of Keezen)",
+                iconName = "🤝",
+                colorHex = 0xFFFFB300L,
+                isUnlocked = teamWins >= 3,
+                category = "Spelavond",
+                progressText = "$teamWins / 3 teamzeges"
+            ),
+            PlayerBadge(
+                title = "Spellen-Ontdekker",
+                subtitle = "Speel minstens 8 verschillende spellen",
+                iconName = "🧭",
+                colorHex = 0xFF26C6DAL,
+                isUnlocked = distinctPlayedGames >= 8,
+                category = "Spelavond",
+                progressText = "$distinctPlayedGames / 8 spellen"
+            ),
+
+            // 🎲 SPELSPECIFIEKE WINNAARS & FLOPS (11)
+            PlayerBadge(
+                title = "De Balzakken Keizer",
+                subtitle = "Roep 3 of meer juiste Balzakken in één potje",
+                iconName = "👑",
+                colorHex = 0xFFE53935L,
+                isUnlocked = maxJuisteBalzakkenInOneGame >= 3,
+                category = "Spellen",
+                progressText = "$maxJuisteBalzakkenInOneGame / 3 in 1 potje"
+            ),
+            PlayerBadge(
+                title = "Valse Balzak-Magneet",
+                subtitle = "Roep in totaal 3 of meer foute Balzakken. Iets te enthousiast!",
+                iconName = "🚨",
+                colorHex = 0xFFFF1744L,
+                isUnlocked = totalFouteBalzakken >= 3,
+                category = "Pechvogels",
+                progressText = "$totalFouteBalzakken / 3 foute Balzakken"
+            ),
+            PlayerBadge(
+                title = "Wormenmagnaat",
+                subtitle = "Verover 25 of meer wormen in een potje Regenwormen",
+                iconName = "🪱",
+                colorHex = 0xFF43A047L,
+                isUnlocked = (bestRegenwormen ?: 0) >= 25,
+                category = "Spellen",
+                progressText = bestRegenwormen?.let { "Record: $it wormen" } ?: "Nog niet behaald"
+            ),
+            PlayerBadge(
+                title = "Geen Worm Te Bekennen",
+                subtitle = "Eindig een potje Regenwormen met precies 0 wormen!",
+                iconName = "🏜️",
+                colorHex = 0xFF8D6E63L,
+                isUnlocked = hasZeroWorms,
+                category = "Pechvogels",
+                progressText = if (hasZeroWorms) "0 wormen gevangen!" else "Nog niet behaald"
+            ),
+            PlayerBadge(
+                title = "Dobbelvirtuoos",
+                subtitle = "Win een potje Qwixx met 75 of meer punten",
+                iconName = "🎲",
+                colorHex = 0xFF3949ABL,
+                isUnlocked = (bestQwixxWin ?: 0) >= 75,
+                category = "Spellen",
+                progressText = bestQwixxWin?.let { "Beste winst: $it pt" } ?: "Nog niet behaald"
+            ),
+            PlayerBadge(
+                title = "Qwixx Rampjaar",
+                subtitle = "Scoor 15 punten of minder (of in de min!) in Qwixx",
+                iconName = "💥",
+                colorHex = 0xFFFF5252L,
+                isUnlocked = worstQwixxScore != null && worstQwixxScore <= 15,
+                category = "Pechvogels",
+                progressText = worstQwixxScore?.let { "Laagste: $it pt" } ?: "Nog niet behaald"
+            ),
+            PlayerBadge(
+                title = "Spoorwegbaron",
+                subtitle = "Win Ticket to Ride met minstens 90 punten",
+                iconName = "🚂",
+                colorHex = 0xFF00ACC1L,
+                isUnlocked = (bestTicketWin ?: 0) >= 90,
+                category = "Spellen",
+                progressText = bestTicketWin?.let { "Beste winst: $it pt" } ?: "Nog niet behaald"
+            ),
+            PlayerBadge(
+                title = "Scherpschutter",
+                subtitle = "Scoor 80 of meer punten in een wedstrijd Crockinole",
+                iconName = "🎯",
+                colorHex = 0xFFFFA726L,
+                isUnlocked = (bestCrockinole ?: 0) >= 80,
+                category = "Spellen",
+                progressText = bestCrockinole?.let { "Record: $it pt" } ?: "Nog niet behaald"
+            ),
+            PlayerBadge(
+                title = "Breinkampioen",
+                subtitle = "Win een teamwedstrijd in Cranium of 30 Seconds",
+                iconName = "🧠",
+                colorHex = 0xFFAF52DEL,
+                isUnlocked = hasBrainWin,
+                category = "Spellen",
+                progressText = if (hasBrainWin) "Teamzege behaald!" else "Nog niet behaald"
+            ),
+            PlayerBadge(
+                title = "Bliksemsnel",
+                subtitle = "Win Quickstop met 15 of minder strafpunten",
+                iconName = "⚡️",
+                colorHex = 0xFFFFEE58L,
+                isUnlocked = bestQuickstopWin != null && bestQuickstopWin <= 15,
+                category = "Spellen",
+                progressText = bestQuickstopWin?.let { "Beste winst: $it strafpt" } ?: "Nog niet behaald"
+            ),
+            PlayerBadge(
+                title = "Motten- & Lama-Drama",
+                subtitle = "Verlies een potje Valse Motten, Lama Cadabra of Bokken Schieten",
+                iconName = "🦙",
+                colorHex = 0xFFAB47BCL,
+                isUnlocked = partyFlopGame != null,
+                category = "Pechvogels",
+                progressText = partyFlopGame?.let { "Verloren in ${it.gameName}!" } ?: "Nog niet behaald"
             )
         )
     }

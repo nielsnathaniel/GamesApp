@@ -256,7 +256,7 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text("Bordspel Badges & Medailles", fontWeight = FontWeight.Bold)
-                                Text("Bekijk alle 12 ontgrendelbare prestaties", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                                Text("Bekijk alle 33 winnaars-, verliezers- & fun-badges", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                             }
                         }
                         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
