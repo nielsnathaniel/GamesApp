@@ -327,6 +327,19 @@ struct SettingsView: View {
                         .foregroundColor(.secondary)
                         .padding(.vertical, 4)
                     }
+                    DisclosureGroup("Monopoly Deal Regels") {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("• Doel: Verzamel als eerste 3 complete stratensets in verschillende kleuren!")
+                            Text("• Beurt: Trek 2 kaarten (of 5 bij lege hand), speel max. 3 kaarten, houd max. 7 kaarten over")
+                            Text("• Set-groottes: 2 kaarten (Bruin, Donkerblauw, Nuts), 3 kaarten (Lichtblauw, Roze, Oranje, Rood, Geel, Groen), 4 kaarten (Stations)")
+                            Text("• Betalen: Alleen vanaf tafel (bank of straten) — nooit uit je hand en nooit wisselgeld terug!")
+                            Text("• Deal Breaker: Steel een complete set van een tegenstander")
+                            Text("• Zeg gewoon Nee!: Blokkeert op elk moment een actiekaart (ook buiten je beurt en ook een andere 'Nee!')")
+                        }
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .padding(.vertical, 4)
+                    }
                 }
 
                 // 3. Over GamesApp, Privacyverklaring & Disclaimer
@@ -391,7 +404,7 @@ struct SettingsView: View {
                     HStack {
                         Text("Ondersteunde Spellen")
                         Spacer()
-                        Text("21 spellen (+ 2 tools)")
+                        Text("22 spellen (+ 2 tools)")
                             .foregroundColor(.secondary)
                     }
                 }

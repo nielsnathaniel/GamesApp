@@ -41,6 +41,7 @@ fun getGameLogoResId(gameType: GameType): Int? {
         GameType.SABOTEUR -> R.drawable.game_saboteur
         GameType.VALSE_MOTTEN -> R.drawable.game_valsemotten
         GameType.LAMA_CADABRA -> R.drawable.game_lamacadabra
+        GameType.MONOPOLY_DEAL -> R.drawable.game_monopolydeal
         else -> null
     }
 }
@@ -66,6 +67,7 @@ fun getGameLogoResIdByName(name: String): Int? {
         norm.contains("sabot") || norm.contains("mijn") -> R.drawable.game_saboteur
         norm.contains("mot") -> R.drawable.game_valsemotten
         norm.contains("lama") || norm.contains("cadabra") -> R.drawable.game_lamacadabra
+        norm.contains("monopoly") || norm.contains("deal") -> R.drawable.game_monopolydeal
         else -> null
     }
 }

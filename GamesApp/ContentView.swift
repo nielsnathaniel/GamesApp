@@ -68,7 +68,8 @@ struct ContentView: View {
         ("Bokken Schieten", "BokkenSchieten"),
         ("Saboteur", "Saboteur"),
         ("Valse Motten", "ValseMotten"),
-        ("Lama Cadabra", "LamaCadabra")
+        ("Lama Cadabra", "LamaCadabra"),
+        ("Monopoly Deal", "MonopolyDeal")
     ]
 
     let tools: [(name: String, asset: String, subtitle: String)] = [
@@ -635,6 +636,7 @@ struct ContentView: View {
         case "Saboteur": return "hammer.fill"
         case "Valse Motten": return "ant.fill"
         case "Lama Cadabra": return "sparkles"
+        case "Monopoly Deal": return "banknote.fill"
         case "Wie begint?": return "hand.tap.fill"
         default: return "gamecontroller.fill"
         }
@@ -660,6 +662,7 @@ struct ContentView: View {
         case "Saboteur": return .orange
         case "Valse Motten": return .purple
         case "Lama Cadabra": return .pink
+        case "Monopoly Deal": return .green
         case "Wie begint?": return .yellow
         default: return .green
         }
@@ -710,6 +713,8 @@ struct ContentView: View {
             ValseMottenSetupView()
         case "Lama Cadabra":
             LamaCadabraSetupView()
+        case "Monopoly Deal":
+            MonopolyDealSetupView()
         case "Wie begint?":
             StartspelerKiezerView()
         case "Tafelschikking":
@@ -850,6 +855,12 @@ struct ContentView: View {
                 spelers: session.playerNames,
                 verliesLimiet: Int(session.stateData["verliesLimiet"] ?? "40") ?? 40,
                 startFiches: Int(session.stateData["startFiches"] ?? "3") ?? 3
+            )
+        case "Monopoly Deal":
+            MonopolyDealGameView(
+                spelers: session.playerNames,
+                spelModus: MonopolyDealModus(rawValue: session.stateData["spelModus"] ?? "") ?? .enkelPotje,
+                doelPotjes: Int(session.stateData["doelPotjes"] ?? "3") ?? 3
             )
         default:
             destinationView(for: session.gameName)

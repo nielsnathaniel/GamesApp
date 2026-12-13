@@ -394,6 +394,42 @@ val AllDisputeFaqs: List<DisputeFaqItem> = listOf(
         verdict = "❌ UITGESTAPT VOOR DEZE RONDE",
         answer = "Zodra je past leg je je kaarten gedekt neer. Je kunt in deze ronde geen kaarten meer spelen of trekken, en wacht tot de ronde eindigt.",
         isVerdictAllowed = false
+    ),
+    // Monopoly Deal
+    DisputeFaqItem(
+        gameName = "Monopoly Deal",
+        question = "Mag je een 'Zeg gewoon Nee!'-kaart blokkeren met je eigen 'Zeg gewoon Nee!'?",
+        verdict = "✅ JA, OOK OP ELKAAR!",
+        answer = "Een 'Zeg gewoon Nee!'-kaart kan op elk moment gespeeld worden om een actie tegen jou te annuleren — inclusief de 'Zeg gewoon Nee!' van je tegenstander! Buiten je beurt telt dit niet als één van je 3 acties.",
+        isVerdictAllowed = true
+    ),
+    DisputeFaqItem(
+        gameName = "Monopoly Deal",
+        question = "Krijg je wisselgeld terug als je te veel betaalt voor huur of schuld?",
+        verdict = "❌ NOOIT WISSELGELD TERUG",
+        answer = "Betaal je bijvoorbeeld met een M5M-biljet terwijl je maar M2M huur schuldig bent? Dan ben je de hele M5M kwijt — er bestaat geen wisselgeld in Monopoly Deal.",
+        isVerdictAllowed = false
+    ),
+    DisputeFaqItem(
+        gameName = "Monopoly Deal",
+        question = "Mag je huur of schuld betalen met kaarten uit je hand?",
+        verdict = "❌ ALLEEN VANAF TAFEL",
+        answer = "Je mag uitsluitend betalen met kaarten uit je bank of straatkaarten die open voor je op tafel liggen. Heb je niets op tafel liggen? Dan hoef je niets te betalen, zelfs al heb je geld op hand.",
+        isVerdictAllowed = false
+    ),
+    DisputeFaqItem(
+        gameName = "Monopoly Deal",
+        question = "Mag je met Sluwe Deal of Gedwongen Deal een kaart uit een complete set stelen/ruilen?",
+        verdict = "❌ ALLEEN MET DEAL BREAKER",
+        answer = "Sluwe Deal en Gedwongen Deal mogen nooit gebruikt worden op een complete stratenset. Alleen een Deal Breaker mag een volledige complete set (inclusief huis/hotel) stelen.",
+        isVerdictAllowed = false
+    ),
+    DisputeFaqItem(
+        gameName = "Monopoly Deal",
+        question = "Mag je een straatkaart-joker tijdens de beurt van een ander verplaatsen of omdraaien?",
+        verdict = "⚖️ ALLEEN IN EIGEN BEURT",
+        answer = "Je mag jokers op tafel gratis van kleur wisselen of verplaatsen (telt niet als kaartactie), maar uitsluitend tijdens je eigen beurt!",
+        isVerdictAllowed = null
     )
 )
 

@@ -36,6 +36,7 @@ import nl.nnbp.gamesapp.ui.screens.games.bokkenschieten.BokkenSchietenScreen
 import nl.nnbp.gamesapp.ui.screens.games.saboteur.SaboteurScreen
 import nl.nnbp.gamesapp.ui.screens.games.valsemotten.ValseMottenScreen
 import nl.nnbp.gamesapp.ui.screens.games.lamacadabra.LamaCadabraScreen
+import nl.nnbp.gamesapp.ui.screens.games.monopolydeal.MonopolyDealScreen
 import nl.nnbp.gamesapp.ui.screens.settings.CloudSyncScreen
 import nl.nnbp.gamesapp.ui.screens.settings.GegevensbeheerScreen
 import nl.nnbp.gamesapp.ui.screens.settings.OpgeslagenSpelersScreen
@@ -214,6 +215,7 @@ fun GamesAppMainShell() {
                     GameType.SABOTEUR -> SaboteurScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                     GameType.VALSE_MOTTEN -> ValseMottenScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                     GameType.LAMA_CADABRA -> LamaCadabraScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
+                    GameType.MONOPOLY_DEAL -> MonopolyDealScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                 }
             }
         }

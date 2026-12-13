@@ -197,6 +197,15 @@ enum class GameType(
         maxPlayers = 6,
         description = "Leg Alle Minpunten Af met magie! Unieke kaarten 1× tellen, minste fiches wint.",
         iconName = "auto_awesome"
+    ),
+    MONOPOLY_DEAL(
+        id = "Monopoly Deal",
+        displayName = "Monopoly Deal",
+        isLowestScoreWins = false,
+        minPlayers = 2,
+        maxPlayers = 5,
+        description = "Ruil, steel en win! Verzamel als eerste 3 complete stratensets.",
+        iconName = "style"
     );
 
     companion object {
