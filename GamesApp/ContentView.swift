@@ -227,8 +227,9 @@ struct ContentView: View {
                     }
 
                     if viewMode == .tegels {
-                        // Tegelweergave (2 kolommen voor spellen)
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 2), spacing: 20) {
+                        // Tegelweergave (2 kolommen voor spellen, alle tegels exact even groot)
+                        let tileHeight: CGFloat = sortOption == .populair ? 182 : 164
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 2), spacing: 16) {
                             ForEach(sortedGames, id: \.0) { game in
                                 NavigationLink(destination: destinationView(for: game.0)) {
                                     VStack(spacing: 8) {
@@ -256,18 +257,23 @@ struct ContentView: View {
                                             Text(game.0)
                                                 .font(.headline)
                                                 .foregroundColor(.primary)
+                                                .multilineTextAlignment(.center)
+                                                .lineLimit(2)
+                                                .minimumScaleFactor(0.75)
+                                                .frame(maxWidth: .infinity, minHeight: 42, maxHeight: 42, alignment: .center)
 
                                             if sortOption == .populair {
                                                 let count = playCount(for: game.0)
                                                 Text(count == 1 ? "1x gespeeld" : "\(count)x gespeeld")
                                                     .font(.caption2)
                                                     .foregroundColor(.secondary)
+                                                    .lineLimit(1)
                                             }
                                         }
-                                        .padding(.top, 2)
                                     }
-                                    .padding()
-                                    .frame(maxWidth: .infinity)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 14)
+                                    .frame(maxWidth: .infinity, minHeight: tileHeight, maxHeight: tileHeight)
                                     .background(Color(UIColor.secondarySystemBackground))
                                     .cornerRadius(14)
                                     .shadow(color: .black.opacity(0.08), radius: 5, x: 0, y: 4)
