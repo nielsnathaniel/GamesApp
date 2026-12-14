@@ -43,6 +43,23 @@ fun getGameLogoResId(gameType: GameType): Int? {
         GameType.LAMA_CADABRA -> R.drawable.game_lamacadabra
         GameType.MONOPOLY_DEAL -> R.drawable.game_monopolydeal
         GameType.FIVE_TOWERS -> R.drawable.game_fivetowers
+        GameType.WIZARD -> R.drawable.game_wizard
+        GameType.TAKE_5 -> R.drawable.game_take5
+        GameType.LAMA_CLASSIC -> R.drawable.game_lamaclassic
+        GameType.BOONANZA -> R.drawable.game_boonanza
+        GameType.LIGRETTO -> R.drawable.game_ligretto
+        GameType.KOEHANDEL -> R.drawable.game_koehandel
+        GameType.DE_CREW -> R.drawable.game_decrew
+        GameType.KEER_OP_KEER -> R.drawable.game_keeropkeer
+        GameType.CLEVER -> R.drawable.game_clever
+        GameType.QWINTO -> R.drawable.game_qwinto
+        GameType.DIZZLE -> R.drawable.game_dizzle
+        GameType.WINGSPAN -> R.drawable.game_wingspan
+        GameType.CATAN -> R.drawable.game_catan
+        GameType.CARCASSONNE -> R.drawable.game_carcassonne
+        GameType.KWAKZALVERS -> R.drawable.game_kwakzalvers
+        GameType.EL_DORADO -> R.drawable.game_eldorado
+        GameType.WEERWOLVEN -> R.drawable.game_weerwolven
         else -> null
     }
 }
@@ -70,6 +87,23 @@ fun getGameLogoResIdByName(name: String): Int? {
         norm.contains("lama") || norm.contains("cadabra") -> R.drawable.game_lamacadabra
         norm.contains("monopoly") || norm.contains("deal") -> R.drawable.game_monopolydeal
         norm.contains("toren") || norm.contains("tower") -> R.drawable.game_fivetowers
+        norm.contains("wizard") -> R.drawable.game_wizard
+        norm.contains("take5") -> R.drawable.game_take5
+        norm == "l.a.m.a." || norm == "lama" -> R.drawable.game_lamaclassic
+        norm.contains("boonanza") || norm.contains("bohnanza") -> R.drawable.game_boonanza
+        norm.contains("ligretto") -> R.drawable.game_ligretto
+        norm.contains("koehandel") -> R.drawable.game_koehandel
+        norm.contains("crew") -> R.drawable.game_decrew
+        norm.contains("keeropkeer") -> R.drawable.game_keeropkeer
+        norm.contains("clever") -> R.drawable.game_clever
+        norm.contains("qwinto") -> R.drawable.game_qwinto
+        norm.contains("dizzle") -> R.drawable.game_dizzle
+        norm.contains("wingspan") -> R.drawable.game_wingspan
+        norm.contains("catan") -> R.drawable.game_catan
+        norm.contains("carcassonne") -> R.drawable.game_carcassonne
+        norm.contains("kwakzalver") -> R.drawable.game_kwakzalvers
+        norm.contains("dorado") -> R.drawable.game_eldorado
+        norm.contains("weerwol") -> R.drawable.game_weerwolven
         else -> null
     }
 }

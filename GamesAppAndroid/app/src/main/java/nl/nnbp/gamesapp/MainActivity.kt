@@ -38,6 +38,10 @@ import nl.nnbp.gamesapp.ui.screens.games.valsemotten.ValseMottenScreen
 import nl.nnbp.gamesapp.ui.screens.games.lamacadabra.LamaCadabraScreen
 import nl.nnbp.gamesapp.ui.screens.games.monopolydeal.MonopolyDealScreen
 import nl.nnbp.gamesapp.ui.screens.games.fivetowers.FiveTowersScreen
+import nl.nnbp.gamesapp.ui.screens.games.nineninenine.WizardScreen
+import nl.nnbp.gamesapp.ui.screens.games.nineninenine.NineNineNineCardGameScreen
+import nl.nnbp.gamesapp.ui.screens.games.nineninenine.NineNineNineDiceGameScreen
+import nl.nnbp.gamesapp.ui.screens.games.nineninenine.NineNineNineBoardGameScreen
 import nl.nnbp.gamesapp.ui.screens.settings.CloudSyncScreen
 import nl.nnbp.gamesapp.ui.screens.settings.GegevensbeheerScreen
 import nl.nnbp.gamesapp.ui.screens.settings.OpgeslagenSpelersScreen
@@ -218,6 +222,13 @@ fun GamesAppMainShell() {
                     GameType.LAMA_CADABRA -> LamaCadabraScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                     GameType.MONOPOLY_DEAL -> MonopolyDealScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                     GameType.FIVE_TOWERS -> FiveTowersScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
+                    GameType.WIZARD -> WizardScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
+                    GameType.TAKE_5, GameType.LAMA_CLASSIC, GameType.BOONANZA, GameType.LIGRETTO, GameType.KOEHANDEL, GameType.DE_CREW ->
+                        NineNineNineCardGameScreen(gameType = gameType, onNavigateBack = { navController.popBackStack() }, autoResume = resume)
+                    GameType.KEER_OP_KEER, GameType.CLEVER, GameType.QWINTO, GameType.DIZZLE ->
+                        NineNineNineDiceGameScreen(gameType = gameType, onNavigateBack = { navController.popBackStack() })
+                    GameType.WINGSPAN, GameType.CATAN, GameType.CARCASSONNE, GameType.KWAKZALVERS, GameType.EL_DORADO, GameType.WEERWOLVEN ->
+                        NineNineNineBoardGameScreen(gameType = gameType, onNavigateBack = { navController.popBackStack() })
                 }
             }
         }

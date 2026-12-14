@@ -57,7 +57,24 @@ struct StatisticsView: View {
         AppGameInfo(name: "Valse Motten", assetName: "ValseMotten", defaultIcon: "ant.fill", defaultColor: .purple),
         AppGameInfo(name: "Lama Cadabra", assetName: "LamaCadabra", defaultIcon: "sparkles", defaultColor: .pink),
         AppGameInfo(name: "Monopoly Deal", assetName: "MonopolyDeal", defaultIcon: "banknote.fill", defaultColor: .green),
-        AppGameInfo(name: "5 Torens", assetName: "FiveTowers", defaultIcon: "building.2.fill", defaultColor: .indigo)
+        AppGameInfo(name: "5 Torens", assetName: "FiveTowers", defaultIcon: "building.2.fill", defaultColor: .indigo),
+        AppGameInfo(name: "Wizard", assetName: "Wizard", defaultIcon: "wand.and.stars", defaultColor: .indigo),
+        AppGameInfo(name: "Take 5!", assetName: "Take5", defaultIcon: "flame.fill", defaultColor: .red),
+        AppGameInfo(name: "L.A.M.A.", assetName: "LamaClassic", defaultIcon: "sparkles", defaultColor: .teal),
+        AppGameInfo(name: "Boonanza", assetName: "Boonanza", defaultIcon: "leaf.fill", defaultColor: .green),
+        AppGameInfo(name: "Ligretto", assetName: "Ligretto", defaultIcon: "bolt.fill", defaultColor: .blue),
+        AppGameInfo(name: "Koehandel", assetName: "Koehandel", defaultIcon: "hammer.fill", defaultColor: .orange),
+        AppGameInfo(name: "De Crew", assetName: "DeCrew", defaultIcon: "moon.stars.fill", defaultColor: .indigo),
+        AppGameInfo(name: "Keer op Keer", assetName: "KeerOpKeer", defaultIcon: "square.grid.3x3.fill", defaultColor: .orange),
+        AppGameInfo(name: "Clever", assetName: "Clever", defaultIcon: "dice.fill", defaultColor: .purple),
+        AppGameInfo(name: "Qwinto", assetName: "Qwinto", defaultIcon: "pentagon.fill", defaultColor: .indigo),
+        AppGameInfo(name: "Dizzle", assetName: "Dizzle", defaultIcon: "diamond.fill", defaultColor: .teal),
+        AppGameInfo(name: "Wingspan", assetName: "Wingspan", defaultIcon: "bird.fill", defaultColor: .cyan),
+        AppGameInfo(name: "Catan", assetName: "Catan", defaultIcon: "hexagon.fill", defaultColor: .orange),
+        AppGameInfo(name: "Carcassonne", assetName: "Carcassonne", defaultIcon: "building.columns.fill", defaultColor: .blue),
+        AppGameInfo(name: "De Kwakzalvers van Kakelenburg", assetName: "Kwakzalvers", defaultIcon: "flask.fill", defaultColor: .purple),
+        AppGameInfo(name: "De Zoektocht naar El Dorado", assetName: "ElDorado", defaultIcon: "map.fill", defaultColor: .yellow),
+        AppGameInfo(name: "Weerwolven van Wakkerdam", assetName: "Weerwolven", defaultIcon: "moon.fill", defaultColor: .red)
     ]
 
     enum StatSegment: String, CaseIterable, Identifiable {

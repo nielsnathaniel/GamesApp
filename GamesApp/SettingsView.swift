@@ -418,7 +418,7 @@ struct SettingsView: View {
                     HStack {
                         Text("Ondersteunde Spellen")
                         Spacer()
-                        Text("23 spellen (+ 2 tools)")
+                        Text("40 spellen (+ 2 tools)")
                             .foregroundColor(.secondary)
                     }
                 }

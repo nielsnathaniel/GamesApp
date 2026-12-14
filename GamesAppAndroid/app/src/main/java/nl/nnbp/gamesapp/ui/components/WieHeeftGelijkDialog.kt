@@ -459,6 +459,56 @@ val AllDisputeFaqs: List<DisputeFaqItem> = listOf(
         verdict = "⚖️ -1, -2, -3, -4… (OPLOPEND)",
         answer = "Elke extra afgebroken kaart kost meer strafpunten: 1 kaart = -1, 2 kaarten = -3, 3 kaarten = -6, 4 kaarten = -10, enz. De 5 Torens teller berekent dit automatisch.",
         isVerdictAllowed = null
+    ),
+    // 999 Games Uitbreidingen
+    DisputeFaqItem(
+        gameName = "Wizard",
+        question = "Krijg je ook +20 punten als je 0 slagen voorspelt en er precies 0 haalt?",
+        verdict = "✅ JA! PRECIES +20 PUNTEN",
+        answer = "De formule is altijd 20 + (10 × aantal gehaalde slagen) bij een juiste voorspelling. 0 goed voorspeld levert dus +20 punten op!",
+        isVerdictAllowed = true
+    ),
+    DisputeFaqItem(
+        gameName = "Take 5!",
+        question = "Wat gebeurt er als je kaart lager is dan alle 4 de rijen?",
+        verdict = "⚖️ KIES ZELF EEN RIJ",
+        answer = "Is jouw kaart lager dan alle 4 laatste kaarten? Dan kies je zelf één rij, pak je die stierenkoppen en start jouw kaart een nieuwe rij.",
+        isVerdictAllowed = null
+    ),
+    DisputeFaqItem(
+        gameName = "L.A.M.A.",
+        question = "Mag je een zwart fiche (-10) inleveren bij een lege hand?",
+        verdict = "✅ JA, 1 WIT OF 1 ZWART FICHE",
+        answer = "Zodra je je laatste handkaart uitspeelt eindigt de ronde en mag je één wit (-1) óf één zwart fiche (-10) inleveren!",
+        isVerdictAllowed = true
+    ),
+    DisputeFaqItem(
+        gameName = "Clever",
+        question = "Hoeveel punten is elke vos waard aan het einde van Clever?",
+        verdict = "⚖️ GELIJK AAN LAAGSTE KLEUR",
+        answer = "Elke vos levert net zoveel punten op als je laagst scorende kleurenbalk (Geel, Blauw, Groen, Oranje of Paars).",
+        isVerdictAllowed = null
+    ),
+    DisputeFaqItem(
+        gameName = "Catan",
+        question = "Mag je een ontwikkelingskaart spelen in dezelfde beurt als je hem koopt?",
+        verdict = "❌ NEE (BEHALVE PUNTENKAART)",
+        answer = "Gekochte ontwikkelingskaarten mag je pas vanaf je volgende beurt spelen — behalve als je met een overwinningspuntkaart direct op 10 punten komt!",
+        isVerdictAllowed = false
+    ),
+    DisputeFaqItem(
+        gameName = "Wingspan",
+        question = "Tellen overgebleven voedselfiches uit je voorraad mee voor punten?",
+        verdict = "⚖️ ALLEEN VOEDSEL OP KAARTEN",
+        answer = "Alleen voedselfiches die via vogeleigenschappen op vogelkaarten liggen zijn 1 punt waard; je losse voorraad is alleen tie-breaker.",
+        isVerdictAllowed = null
+    ),
+    DisputeFaqItem(
+        gameName = "Weerwolven van Wakkerdam",
+        question = "Mag de Heks beide drankjes in dezelfde nacht gebruiken?",
+        verdict = "✅ JA, BEIDE DRANKJES MOGEN",
+        answer = "De Heks mag in één nacht haar levens- én doodsdrankje inzetten, en mag het levensdrankje ook op zichzelf gebruiken.",
+        isVerdictAllowed = true
     )
 )
 

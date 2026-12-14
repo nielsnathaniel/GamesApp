@@ -215,6 +215,159 @@ enum class GameType(
         maxPlayers = 5,
         description = "Bied slim, bouw 5 torens van 15 naar 0 & scoor dubbel met 0-torentoppen!",
         iconName = "layers"
+    ),
+    WIZARD(
+        id = "Wizard",
+        displayName = "Wizard",
+        isLowestScoreWins = false,
+        minPlayers = 3,
+        maxPlayers = 6,
+        description = "Slagenspel: voorspel exact je slagen (+20 + 10/slag, fout -10 per verschil).",
+        iconName = "auto_awesome"
+    ),
+    TAKE_5(
+        id = "Take 5!",
+        displayName = "Take 5!",
+        isLowestScoreWins = true,
+        minPlayers = 2,
+        maxPlayers = 10,
+        description = "Ontwijk rijen vol stierenkoppen! Einde bij 66 strafpunten, minste wint.",
+        iconName = "style"
+    ),
+    LAMA_CLASSIC(
+        id = "L.A.M.A.",
+        displayName = "L.A.M.A.",
+        isLowestScoreWins = true,
+        minPlayers = 2,
+        maxPlayers = 6,
+        description = "Leg Alle Minpunten Af! Unieke kaarten 1× tellen, einde bij 40 pt.",
+        iconName = "pets"
+    ),
+    BOONANZA(
+        id = "Boonanza",
+        displayName = "Boonanza",
+        isLowestScoreWins = false,
+        minPlayers = 2,
+        maxPlayers = 7,
+        description = "Bonen verbouwen, handelen en oogsten voor de meeste bonenmunten.",
+        iconName = "eco"
+    ),
+    LIGRETTO(
+        id = "Ligretto",
+        displayName = "Ligretto",
+        isLowestScoreWins = false,
+        minPlayers = 2,
+        maxPlayers = 8,
+        description = "Razendsnel kaarten stapelen: +1 per gespeelde kaart, -2 per Ligretto-kaart over.",
+        iconName = "flash_on"
+    ),
+    KOEHANDEL(
+        id = "Koehandel",
+        displayName = "Koehandel",
+        isLowestScoreWins = false,
+        minPlayers = 3,
+        maxPlayers = 5,
+        description = "Bied op dierkwartetten! Eindscore = som kwartetwaarden × aantal kwartetten.",
+        iconName = "gavel"
+    ),
+    DE_CREW(
+        id = "De Crew",
+        displayName = "De Crew",
+        isLowestScoreWins = false,
+        minPlayers = 2,
+        maxPlayers = 5,
+        description = "Coöperatief ruimteslagenspel met 50 missies en pogingen-logboek.",
+        iconName = "rocket_launch"
+    ),
+    KEER_OP_KEER(
+        id = "Keer op Keer",
+        displayName = "Keer op Keer",
+        isLowestScoreWins = false,
+        minPlayers = 1,
+        maxPlayers = 6,
+        description = "Roll-and-write klassieker: kolommen, kleurbonussen, jokers (+1) & sterren (-2).",
+        iconName = "casino"
+    ),
+    CLEVER(
+        id = "Clever",
+        displayName = "Clever",
+        isLowestScoreWins = false,
+        minPlayers = 1,
+        maxPlayers = 4,
+        description = "5 kleurenbalken + automatische vossenbonus (× laagste kleur).",
+        iconName = "casino"
+    ),
+    QWINTO(
+        id = "Qwinto",
+        displayName = "Qwinto",
+        isLowestScoreWins = false,
+        minPlayers = 1,
+        maxPlayers = 6,
+        description = "3 gekleurde rijen, vijfhoek-kolommen & misworpen (-5 pt).",
+        iconName = "casino"
+    ),
+    DIZZLE(
+        id = "Dizzle",
+        displayName = "Dizzle",
+        isLowestScoreWins = false,
+        minPlayers = 1,
+        maxPlayers = 4,
+        description = "Dobbelpuzzel met kruisjes, edelstenen, sloten en bommen.",
+        iconName = "casino"
+    ),
+    WINGSPAN(
+        id = "Wingspan",
+        displayName = "Wingspan",
+        isLowestScoreWins = false,
+        minPlayers = 1,
+        maxPlayers = 5,
+        description = "Officiële 6-categorieën eindscore: vogels, bonussen, doelen, eieren, voedsel & kaarten.",
+        iconName = "eco"
+    ),
+    CATAN(
+        id = "Catan",
+        displayName = "Catan",
+        isLowestScoreWins = false,
+        minPlayers = 2,
+        maxPlayers = 6,
+        description = "Live overwinningspunten: dorpen, steden, Langste Handelsroute & Grootste Riddermacht.",
+        iconName = "hexagon"
+    ),
+    CARCASSONNE(
+        id = "Carcassonne",
+        displayName = "Carcassonne",
+        isLowestScoreWins = false,
+        minPlayers = 2,
+        maxPlayers = 6,
+        description = "Live scorespoor voor wegen, steden, kloosters en weilanden.",
+        iconName = "castle"
+    ),
+    KWAKZALVERS(
+        id = "De Kwakzalvers van Kakelenburg",
+        displayName = "De Kwakzalvers van Kakelenburg",
+        isLowestScoreWins = false,
+        minPlayers = 2,
+        maxPlayers = 4,
+        description = "9 rondes punten, robijnen & ketel-explosies tracker.",
+        iconName = "science"
+    ),
+    EL_DORADO(
+        id = "De Zoektocht naar El Dorado",
+        displayName = "De Zoektocht naar El Dorado",
+        isLowestScoreWins = false,
+        minPlayers = 2,
+        maxPlayers = 4,
+        description = "Expeditie-race met barrières-teller en finish bij El Dorado.",
+        iconName = "explore"
+    ),
+    WEERWOLVEN(
+        id = "Weerwolven van Wakkerdam",
+        displayName = "Weerwolven van Wakkerdam",
+        isLowestScoreWins = false,
+        minPlayers = 6,
+        maxPlayers = 16,
+        description = "Spelleider-assistent: rollen verdelen, nacht/dag-fasen en levend/dood bijhouden.",
+        iconName = "nightlight"
     );
 
     companion object {

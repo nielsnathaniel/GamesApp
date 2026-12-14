@@ -70,7 +70,24 @@ struct ContentView: View {
         ("Valse Motten", "ValseMotten"),
         ("Lama Cadabra", "LamaCadabra"),
         ("Monopoly Deal", "MonopolyDeal"),
-        ("5 Torens", "FiveTowers")
+        ("5 Torens", "FiveTowers"),
+        ("Wizard", "Wizard"),
+        ("Take 5!", "Take5"),
+        ("L.A.M.A.", "LamaClassic"),
+        ("Boonanza", "Boonanza"),
+        ("Ligretto", "Ligretto"),
+        ("Koehandel", "Koehandel"),
+        ("De Crew", "DeCrew"),
+        ("Keer op Keer", "KeerOpKeer"),
+        ("Clever", "Clever"),
+        ("Qwinto", "Qwinto"),
+        ("Dizzle", "Dizzle"),
+        ("Wingspan", "Wingspan"),
+        ("Catan", "Catan"),
+        ("Carcassonne", "Carcassonne"),
+        ("De Kwakzalvers van Kakelenburg", "Kwakzalvers"),
+        ("De Zoektocht naar El Dorado", "ElDorado"),
+        ("Weerwolven van Wakkerdam", "Weerwolven")
     ]
 
     let tools: [(name: String, asset: String, subtitle: String)] = [
@@ -639,6 +656,23 @@ struct ContentView: View {
         case "Lama Cadabra": return "sparkles"
         case "Monopoly Deal": return "banknote.fill"
         case "5 Torens": return "building.2.fill"
+        case "Wizard": return "wand.and.stars"
+        case "Take 5!": return "flame.fill"
+        case "L.A.M.A.": return "sparkles"
+        case "Boonanza": return "leaf.fill"
+        case "Ligretto": return "bolt.fill"
+        case "Koehandel": return "hammer.fill"
+        case "De Crew": return "moon.stars.fill"
+        case "Keer op Keer": return "square.grid.3x3.fill"
+        case "Clever": return "dice.fill"
+        case "Qwinto": return "pentagon.fill"
+        case "Dizzle": return "diamond.fill"
+        case "Wingspan": return "bird.fill"
+        case "Catan": return "hexagon.fill"
+        case "Carcassonne": return "building.columns.fill"
+        case "De Kwakzalvers van Kakelenburg": return "flask.fill"
+        case "De Zoektocht naar El Dorado": return "map.fill"
+        case "Weerwolven van Wakkerdam": return "moon.fill"
         case "Wie begint?": return "hand.tap.fill"
         default: return "gamecontroller.fill"
         }
@@ -666,6 +700,23 @@ struct ContentView: View {
         case "Lama Cadabra": return .pink
         case "Monopoly Deal": return .green
         case "5 Torens": return .indigo
+        case "Wizard": return .indigo
+        case "Take 5!": return .red
+        case "L.A.M.A.": return .teal
+        case "Boonanza": return .green
+        case "Ligretto": return .blue
+        case "Koehandel": return .orange
+        case "De Crew": return .indigo
+        case "Keer op Keer": return .orange
+        case "Clever": return .purple
+        case "Qwinto": return .indigo
+        case "Dizzle": return .teal
+        case "Wingspan": return .cyan
+        case "Catan": return .orange
+        case "Carcassonne": return .blue
+        case "De Kwakzalvers van Kakelenburg": return .purple
+        case "De Zoektocht naar El Dorado": return .yellow
+        case "Weerwolven van Wakkerdam": return .red
         case "Wie begint?": return .yellow
         default: return .green
         }
@@ -720,6 +771,40 @@ struct ContentView: View {
             MonopolyDealSetupView()
         case "5 Torens":
             FiveTowersSetupView()
+        case "Wizard":
+            WizardSetupView()
+        case "Take 5!":
+            NineNineNineCardGameSetupView(kind: .take5)
+        case "L.A.M.A.":
+            NineNineNineCardGameSetupView(kind: .lama)
+        case "Boonanza":
+            NineNineNineCardGameSetupView(kind: .boonanza)
+        case "Ligretto":
+            NineNineNineCardGameSetupView(kind: .ligretto)
+        case "Koehandel":
+            NineNineNineCardGameSetupView(kind: .koehandel)
+        case "De Crew":
+            NineNineNineCardGameSetupView(kind: .deCrew)
+        case "Keer op Keer":
+            NineNineNineDiceGameSetupView(kind: .keerOpKeer)
+        case "Clever":
+            NineNineNineDiceGameSetupView(kind: .clever)
+        case "Qwinto":
+            NineNineNineDiceGameSetupView(kind: .qwinto)
+        case "Dizzle":
+            NineNineNineDiceGameSetupView(kind: .dizzle)
+        case "Wingspan":
+            NineNineNineBoardGameSetupView(kind: .wingspan)
+        case "Catan":
+            NineNineNineBoardGameSetupView(kind: .catan)
+        case "Carcassonne":
+            NineNineNineBoardGameSetupView(kind: .carcassonne)
+        case "De Kwakzalvers van Kakelenburg":
+            NineNineNineBoardGameSetupView(kind: .kwakzalvers)
+        case "De Zoektocht naar El Dorado":
+            NineNineNineBoardGameSetupView(kind: .elDorado)
+        case "Weerwolven van Wakkerdam":
+            NineNineNineBoardGameSetupView(kind: .weerwolven)
         case "Wie begint?":
             StartspelerKiezerView()
         case "Tafelschikking":
@@ -869,6 +954,26 @@ struct ContentView: View {
             )
         case "5 Torens":
             FiveTowersGameView(spelers: session.playerNames)
+        case "Wizard":
+            WizardGameView(spelers: session.playerNames)
+        case "Take 5!":
+            Take5GameView(spelers: session.playerNames, eindLimiet: Int(session.stateData["eindLimiet"] ?? "66") ?? 66)
+        case "L.A.M.A.":
+            LamaClassicGameView(spelers: session.playerNames, eindLimiet: Int(session.stateData["eindLimiet"] ?? "40") ?? 40)
+        case "Ligretto":
+            LigrettoGameView(spelers: session.playerNames, doelScore: Int(session.stateData["doelScore"] ?? "99") ?? 99)
+        case "Boonanza":
+            BoonanzaGameView(spelers: session.playerNames)
+        case "Koehandel":
+            KoehandelGameView(spelers: session.playerNames)
+        case "De Crew":
+            DeCrewGameView(spelers: session.playerNames)
+        case "Catan":
+            CatanGameView(spelers: session.playerNames, doelPunten: Int(session.stateData["doel"] ?? "10") ?? 10)
+        case "Carcassonne":
+            CarcassonneGameView(spelers: session.playerNames)
+        case "De Kwakzalvers van Kakelenburg":
+            KwakzalversGameView(spelers: session.playerNames)
         default:
             destinationView(for: session.gameName)
         }

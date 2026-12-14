@@ -47,7 +47,8 @@ struct GameRulesKnowledgeView: View {
     private let gameFilters = [
         "Alle", "Beverbende", "Balzakken", "Regenwormen", "Love Letter",
         "Ticket to Ride", "30 Seconds", "Cranium", "Qwixx", "Duizenden", "Pig Hole", "Jatten", "Keezen",
-        "Bokken Schieten", "Saboteur", "Valse Motten", "Lama Cadabra", "Monopoly Deal", "5 Torens"
+        "Bokken Schieten", "Saboteur", "Valse Motten", "Lama Cadabra", "Monopoly Deal", "5 Torens",
+        "Wizard", "Take 5!", "L.A.M.A.", "Clever", "Catan", "Wingspan", "Weerwolven"
     ]
 
     private let disputes: [RuleDisputeItem] = [
@@ -380,6 +381,57 @@ struct GameRulesKnowledgeView: View {
             verdict: "-1, -2, -3, -4… (oplopend)",
             verdictType: .rule,
             explanation: "Elke extra afgebroken kaart wordt zwaarder bestraft: 1 kaart = -1, 2 kaarten = -3 (-1-2), 3 kaarten = -6 (-1-2-3), 4 kaarten = -10, enz. Onze 5 Torens scoreteller berekent dit automatisch voor je."
+        ),
+
+        // 999 Games Uitbreidingen (Wizard, Take 5!, L.A.M.A., Clever, Catan, Wingspan, Weerwolven)
+        RuleDisputeItem(
+            game: "Wizard",
+            question: "Krijg je ook +20 punten als je 0 slagen voorspelt en er precies 0 haalt?",
+            verdict: "Ja! Precies +20 punten",
+            verdictType: .allowed,
+            explanation: "De formule is altijd 20 + (10 × aantal gehaalde slagen) bij een juiste voorspelling. 0 goed voorspeld levert dus mooi +20 punten op!"
+        ),
+        RuleDisputeItem(
+            game: "Take 5!",
+            question: "Wat gebeurt er als je kaart lager is dan alle 4 de rijen?",
+            verdict: "Kies zelf een rij & pak die",
+            verdictType: .rule,
+            explanation: "Kun je je kaart nergens aansluiten omdat hij lager is dan alle 4 laatste kaarten? Dan kies je zelf één van de 4 rijen uit, neem je die stierenkoppen en start je met jouw lage kaart een nieuwe rij."
+        ),
+        RuleDisputeItem(
+            game: "L.A.M.A.",
+            question: "Mag je een zwart fiche (-10) inleveren als je al je kaarten hebt uitgespeeld?",
+            verdict: "Ja, 1 wit OF 1 zwart fiche!",
+            verdictType: .allowed,
+            explanation: "Zodra je je laatste handkaart uitspeelt eindigt de ronde direct en mag je één fiche naar keuze inleveren: een wit fiche (-1) óf een zwart fiche (-10)!"
+        ),
+        RuleDisputeItem(
+            game: "Clever",
+            question: "Hoeveel punten is elke vos waard aan het einde van Clever?",
+            verdict: "Gelijk aan je laagste kleurenbalk",
+            verdictType: .rule,
+            explanation: "Elke verzamelde vos levert net zoveel punten op als je laagst scorende kleurenbalk (Geel, Blauw, Groen, Oranje of Paars). Heb je 0 in één kleur, dan zijn je vossen dus ook 0 punten waard!"
+        ),
+        RuleDisputeItem(
+            game: "Catan",
+            question: "Mag je een ontwikkelingskaart spelen in dezelfde beurt waarin je hem koopt?",
+            verdict: "Nee (behalve overwinningspunt)",
+            verdictType: .forbidden,
+            explanation: "Gekochte ontwikkelingskaarten (zoals Ridder of Monopolie) mag je pas vanaf je volgende beurt spelen. Uitzondering: als je met een overwinningspuntkaart direct op 10 punten komt, mag je die meteen tonen en winnen!"
+        ),
+        RuleDisputeItem(
+            game: "Wingspan",
+            question: "Tellen overgebleven voedselfiches uit je voorraad mee voor de eindscore?",
+            verdict: "Nee, alleen voedsel OP kaarten",
+            verdictType: .rule,
+            explanation: "Alleen voedselfiches die via vogeleigenschappen op vogelkaarten zijn opgeslagen leveren 1 punt per stuk op. Losse voedselfiches in je voorraad zijn alleen tie-breaker bij gelijke stand."
+        ),
+        RuleDisputeItem(
+            game: "Weerwolven van Wakkerdam",
+            question: "Mag de Heks haar levens- en doodsdrankje in dezelfde nacht gebruiken?",
+            verdict: "Ja, beide drankjes mogen",
+            verdictType: .allowed,
+            explanation: "De Heks heeft één levensdrankje en één doodsdrankje voor het hele spel. Ze mag er per nacht nul, één of allebei tegelijk inzetten — en ze mag het levensdrankje ook op zichzelf gebruiken."
         )
     ]
 
