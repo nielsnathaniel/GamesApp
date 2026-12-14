@@ -42,6 +42,7 @@ fun getGameLogoResId(gameType: GameType): Int? {
         GameType.VALSE_MOTTEN -> R.drawable.game_valsemotten
         GameType.LAMA_CADABRA -> R.drawable.game_lamacadabra
         GameType.MONOPOLY_DEAL -> R.drawable.game_monopolydeal
+        GameType.FIVE_TOWERS -> R.drawable.game_fivetowers
         else -> null
     }
 }
@@ -68,6 +69,7 @@ fun getGameLogoResIdByName(name: String): Int? {
         norm.contains("mot") -> R.drawable.game_valsemotten
         norm.contains("lama") || norm.contains("cadabra") -> R.drawable.game_lamacadabra
         norm.contains("monopoly") || norm.contains("deal") -> R.drawable.game_monopolydeal
+        norm.contains("toren") || norm.contains("tower") -> R.drawable.game_fivetowers
         else -> null
     }
 }

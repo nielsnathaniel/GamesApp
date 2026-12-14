@@ -47,7 +47,7 @@ struct GameRulesKnowledgeView: View {
     private let gameFilters = [
         "Alle", "Beverbende", "Balzakken", "Regenwormen", "Love Letter",
         "Ticket to Ride", "30 Seconds", "Cranium", "Qwixx", "Duizenden", "Pig Hole", "Jatten", "Keezen",
-        "Bokken Schieten", "Saboteur", "Valse Motten", "Lama Cadabra", "Monopoly Deal"
+        "Bokken Schieten", "Saboteur", "Valse Motten", "Lama Cadabra", "Monopoly Deal", "5 Torens"
     ]
 
     private let disputes: [RuleDisputeItem] = [
@@ -350,6 +350,36 @@ struct GameRulesKnowledgeView: View {
             verdict: "Nee, alleen in je eigen beurt",
             verdictType: .rule,
             explanation: "Je mag jokers op tafel gratis van kleur wisselen of verplaatsen (telt niet als kaartactie), maar uitsluitend tijdens je eigen beurt!"
+        ),
+
+        // 5 Torens
+        RuleDisputeItem(
+            game: "5 Torens",
+            question: "Hoe werken de speciale getallen 8 en 9 precies?",
+            verdict: "9 op alles (geen 0) • Alles op 8",
+            verdictType: .rule,
+            explanation: "Een 9 mag bovenop elk willekeurig getal van dezelfde torensoort gelegd worden, behalve op een 0 (want een 0 sluit de toren definitief af). Bovenop een 8 mag je vervolgens weer élk willekeurig getal van dezelfde soort leggen — zelfs een hoger getal!"
+        ),
+        RuleDisputeItem(
+            game: "5 Torens",
+            question: "Mag je een toren met een 0-torentop later nog afbreken of uitbreiden?",
+            verdict: "Nee, voorgoed afgesloten!",
+            verdictType: .forbidden,
+            explanation: "Zodra je een 0 bovenop een toren legt, is die toren definitief voltooid. Je mag er geen kaarten meer opleggen en ook geen kaarten meer van afbreken — maar alle kaarten in die toren tellen dubbel!"
+        ),
+        RuleDisputeItem(
+            game: "5 Torens",
+            question: "Hoeveel punten is je hoogste toren waard als er óók een 0-torentop op staat?",
+            verdict: "3 punten per kaart!",
+            verdictType: .rule,
+            explanation: "De bonussen stapelen! Standaard 1 punt per kaart + 1 extra punt voor de 0-torentop + 1 extra punt omdat het je hoogste toren is = 3 punten per kaart!"
+        ),
+        RuleDisputeItem(
+            game: "5 Torens",
+            question: "Hoe worden strafpunten voor afgebroken kaarten geteld?",
+            verdict: "-1, -2, -3, -4… (oplopend)",
+            verdictType: .rule,
+            explanation: "Elke extra afgebroken kaart wordt zwaarder bestraft: 1 kaart = -1, 2 kaarten = -3 (-1-2), 3 kaarten = -6 (-1-2-3), 4 kaarten = -10, enz. Onze 5 Torens scoreteller berekent dit automatisch voor je."
         )
     ]
 

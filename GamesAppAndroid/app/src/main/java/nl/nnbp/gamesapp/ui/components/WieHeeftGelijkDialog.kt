@@ -430,6 +430,35 @@ val AllDisputeFaqs: List<DisputeFaqItem> = listOf(
         verdict = "⚖️ ALLEEN IN EIGEN BEURT",
         answer = "Je mag jokers op tafel gratis van kleur wisselen of verplaatsen (telt niet als kaartactie), maar uitsluitend tijdens je eigen beurt!",
         isVerdictAllowed = null
+    ),
+    // 5 Torens
+    DisputeFaqItem(
+        gameName = "5 Torens",
+        question = "Hoe werken de speciale getallen 8 en 9 precies?",
+        verdict = "⚖️ 9 OP ALLES (GEEN 0) • ALLES OP 8",
+        answer = "Een 9 mag bovenop elk willekeurig getal van dezelfde torensoort gelegd worden, behalve op een 0 (want een 0 sluit de toren af). Bovenop een 8 mag je vervolgens weer elk willekeurig getal van dezelfde soort leggen!",
+        isVerdictAllowed = null
+    ),
+    DisputeFaqItem(
+        gameName = "5 Torens",
+        question = "Mag je een toren met een 0-torentop later nog afbreken of uitbreiden?",
+        verdict = "❌ VOORGOED AFGESLOTEN",
+        answer = "Zodra je een 0 bovenop een toren legt, is die toren definitief voltooid. Je mag er geen kaarten meer opleggen en niets meer van afbreken — maar alle kaarten in die toren tellen dubbel!",
+        isVerdictAllowed = false
+    ),
+    DisputeFaqItem(
+        gameName = "5 Torens",
+        question = "Hoeveel punten is je hoogste toren waard als er óók een 0-torentop op staat?",
+        verdict = "⚖️ 3 PUNTEN PER KAART!",
+        answer = "De bonussen stapelen! Standaard 1 punt per kaart + 1 extra punt voor de 0-torentop + 1 extra punt omdat het je hoogste toren is = 3 punten per kaart.",
+        isVerdictAllowed = null
+    ),
+    DisputeFaqItem(
+        gameName = "5 Torens",
+        question = "Hoe worden strafpunten voor afgebroken kaarten geteld?",
+        verdict = "⚖️ -1, -2, -3, -4… (OPLOPEND)",
+        answer = "Elke extra afgebroken kaart kost meer strafpunten: 1 kaart = -1, 2 kaarten = -3, 3 kaarten = -6, 4 kaarten = -10, enz. De 5 Torens teller berekent dit automatisch.",
+        isVerdictAllowed = null
     )
 )
 

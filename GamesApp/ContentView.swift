@@ -69,7 +69,8 @@ struct ContentView: View {
         ("Saboteur", "Saboteur"),
         ("Valse Motten", "ValseMotten"),
         ("Lama Cadabra", "LamaCadabra"),
-        ("Monopoly Deal", "MonopolyDeal")
+        ("Monopoly Deal", "MonopolyDeal"),
+        ("5 Torens", "FiveTowers")
     ]
 
     let tools: [(name: String, asset: String, subtitle: String)] = [
@@ -637,6 +638,7 @@ struct ContentView: View {
         case "Valse Motten": return "ant.fill"
         case "Lama Cadabra": return "sparkles"
         case "Monopoly Deal": return "banknote.fill"
+        case "5 Torens": return "building.2.fill"
         case "Wie begint?": return "hand.tap.fill"
         default: return "gamecontroller.fill"
         }
@@ -663,6 +665,7 @@ struct ContentView: View {
         case "Valse Motten": return .purple
         case "Lama Cadabra": return .pink
         case "Monopoly Deal": return .green
+        case "5 Torens": return .indigo
         case "Wie begint?": return .yellow
         default: return .green
         }
@@ -715,6 +718,8 @@ struct ContentView: View {
             LamaCadabraSetupView()
         case "Monopoly Deal":
             MonopolyDealSetupView()
+        case "5 Torens":
+            FiveTowersSetupView()
         case "Wie begint?":
             StartspelerKiezerView()
         case "Tafelschikking":
@@ -862,6 +867,8 @@ struct ContentView: View {
                 spelModus: MonopolyDealModus(rawValue: session.stateData["spelModus"] ?? "") ?? .enkelPotje,
                 doelPotjes: Int(session.stateData["doelPotjes"] ?? "3") ?? 3
             )
+        case "5 Torens":
+            FiveTowersGameView(spelers: session.playerNames)
         default:
             destinationView(for: session.gameName)
         }

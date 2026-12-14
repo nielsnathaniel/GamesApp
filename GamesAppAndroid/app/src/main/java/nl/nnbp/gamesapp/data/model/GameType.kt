@@ -206,6 +206,15 @@ enum class GameType(
         maxPlayers = 5,
         description = "Ruil, steel en win! Verzamel als eerste 3 complete stratensets.",
         iconName = "style"
+    ),
+    FIVE_TOWERS(
+        id = "5 Torens",
+        displayName = "5 Torens",
+        isLowestScoreWins = false,
+        minPlayers = 2,
+        maxPlayers = 5,
+        description = "Bied slim, bouw 5 torens van 15 naar 0 & scoor dubbel met 0-torentoppen!",
+        iconName = "layers"
     );
 
     companion object {

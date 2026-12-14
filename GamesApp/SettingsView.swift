@@ -340,6 +340,20 @@ struct SettingsView: View {
                         .foregroundColor(.secondary)
                         .padding(.vertical, 4)
                     }
+                    DisclosureGroup("5 Torens Regels") {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("• Doel: Bouw maximaal 5 torens (Snoep, Spook, Boom, Schroot, Zand) van 15 omlaag naar 0")
+                            Text("• Bieden: Elke ronde liggen 5 kaarten open; de hoogste bieder moet zijn geboden aantal direct bouwen")
+                            Text("• 9-kaart: Mag op elk getal van dezelfde kleur (behalve op een 0)")
+                            Text("• 8-kaart: Elk getal van dezelfde kleur mag bovenop een 8 gelegd worden")
+                            Text("• 0 (Torentop): Sluit een toren definitief af en verdubbelt alle punten in die toren (2 pt/kaart)")
+                            Text("• Hoogste toren: +1 extra punt per kaart in je hoogste toren (3 pt/kaart met 0-top!)")
+                            Text("• Afgebroken kaarten: -1, -2, -3, -4… strafpunten (-n×(n+1)/2)")
+                        }
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .padding(.vertical, 4)
+                    }
                 }
 
                 // 3. Over GamesApp, Privacyverklaring & Disclaimer
@@ -404,7 +418,7 @@ struct SettingsView: View {
                     HStack {
                         Text("Ondersteunde Spellen")
                         Spacer()
-                        Text("22 spellen (+ 2 tools)")
+                        Text("23 spellen (+ 2 tools)")
                             .foregroundColor(.secondary)
                     }
                 }
