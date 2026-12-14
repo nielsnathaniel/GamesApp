@@ -1,9 +1,29 @@
 import SwiftUI
 
+enum SessionViewMode: String, CaseIterable, Identifiable {
+    case lijst = "Lijst"
+    case kalender = "Kalender"
+
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .lijst: return "list.bullet"
+        case .kalender: return "calendar"
+        }
+    }
+}
+
 struct SpelsessiesBeheerView: View {
     @ObservedObject private var scoreManager = ScoreManager.shared
+    @AppStorage("sessions_view_mode") private var viewMode: SessionViewMode = .lijst
     @State private var selectedGameFilter: String = "Alle Spellen"
     @State private var expandedSessionIds: Set<UUID> = []
+
+    // Kalender staat
+    @State private var displayedMonth: Date = SpelsessiesBeheerView.startOfMonth(for: Date())
+    @State private var selectedDay: Date = Calendar.current.startOfDay(for: Date())
+    @State private var hasInitializedCalendarDate: Bool = false
 
     // Alerts voor bevestiging
     @State private var gameToDelete: PlayedGame?
@@ -38,15 +58,19 @@ struct SpelsessiesBeheerView: View {
         }
     }
 
-    private var groupedByDay: [DayGroup] {
+    private var gamesByDayMap: [Date: [PlayedGame]] {
         let calendar = Calendar.current
         let grouped = Dictionary(grouping: filteredGames) { game in
             calendar.startOfDay(for: game.date)
         }
+        return grouped.mapValues { $0.sorted(by: { $0.date > $1.date }) }
+    }
 
+    private var groupedByDay: [DayGroup] {
+        let grouped = gamesByDayMap
         let sortedDates = grouped.keys.sorted(by: >)
         return sortedDates.map { dayDate in
-            let dayGames = (grouped[dayDate] ?? []).sorted(by: { $0.date > $1.date })
+            let dayGames = grouped[dayDate] ?? []
             return DayGroup(
                 id: dayDate,
                 date: dayDate,
@@ -56,9 +80,24 @@ struct SpelsessiesBeheerView: View {
         }
     }
 
+    private var selectedDayGroup: DayGroup? {
+        let day = Calendar.current.startOfDay(for: selectedDay)
+        guard let games = gamesByDayMap[day], !games.isEmpty else { return nil }
+        return DayGroup(id: day, date: day, title: dayTitle(for: day), games: games)
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
+                // 0. Weergave schakelaar (Lijst / Kalender)
+                Picker("Weergave", selection: $viewMode) {
+                    ForEach(SessionViewMode.allCases) { mode in
+                        Label(mode.rawValue, systemImage: mode.icon).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+
                 // 1. Spelfilter Chips
                 if availableGameFilters.count > 1 {
                     filterChipsBar
@@ -69,8 +108,10 @@ struct SpelsessiesBeheerView: View {
                     activeFilterBanner
                 }
 
-                // 4. Overzicht per dag
-                if groupedByDay.isEmpty {
+                // 3. Overzicht (Lijst of Kalender)
+                if viewMode == .kalender {
+                    calendarOverviewSection
+                } else if groupedByDay.isEmpty {
                     emptyStateView
                 } else {
                     LazyVStack(spacing: 20) {
@@ -85,9 +126,39 @@ struct SpelsessiesBeheerView: View {
         }
         .navigationTitle("Opgeslagen Spelsessies")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button(action: {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        viewMode = (viewMode == .lijst) ? .kalender : .lijst
+                    }
+                }) {
+                    Image(systemName: viewMode == .lijst ? "calendar" : "list.bullet")
+                        .font(.system(size: 16, weight: .semibold))
+                }
+                .accessibilityLabel(viewMode == .lijst ? "Toon kalenderweergave" : "Toon lijstweergave")
+            }
+        }
         .background(Color(UIColor.systemGroupedBackground).ignoresSafeArea())
         .onAppear {
             scoreManager.refresh()
+            if !hasInitializedCalendarDate {
+                hasInitializedCalendarDate = true
+                selectMostRecentPlayDateIfNeeded()
+            }
+        }
+        .onChange(of: selectedGameFilter) { _, _ in
+            if viewMode == .kalender {
+                let cal = Calendar.current
+                let currentSelected = cal.startOfDay(for: selectedDay)
+                if gamesByDayMap[currentSelected] == nil,
+                   let latest = filteredGames.max(by: { $0.date < $1.date }) {
+                    let day = cal.startOfDay(for: latest.date)
+                    selectedDay = day
+                    displayedMonth = Self.startOfMonth(for: day)
+                }
+            }
         }
         // Alert 1: Enkel potje verwijderen
         .alert("Spelsessie verwijderen", isPresented: $showDeleteSingleGameAlert) {
@@ -216,6 +287,291 @@ struct SpelsessiesBeheerView: View {
         .background(Color(UIColor.secondarySystemGroupedBackground))
         .cornerRadius(10)
         .padding(.horizontal)
+    }
+
+    // MARK: - Kalenderweergave
+
+    private var calendarOverviewSection: some View {
+        let cal = Calendar.current
+        let monthDays = daysInMonthGrid(for: displayedMonth)
+        let monthSessionsCount = monthDays.compactMap { $0 }.reduce(0) { acc, day in
+            acc + (gamesByDayMap[day]?.count ?? 0)
+        }
+        let monthActiveDays = monthDays.compactMap { $0 }.filter { (gamesByDayMap[$0]?.count ?? 0) > 0 }.count
+        let isCurrentMonth = cal.isDate(displayedMonth, equalTo: Date(), toGranularity: .month)
+        let weekdays = ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"]
+
+        return VStack(spacing: 16) {
+            // Maandkalender Kaart
+            VStack(spacing: 12) {
+                // Maand Header + navigatie
+                HStack {
+                    Button(action: { shiftMonth(by: -1) }) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(.primary)
+                            .frame(width: 34, height: 34)
+                            .background(Color(UIColor.tertiarySystemGroupedBackground))
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+
+                    Spacer()
+
+                    VStack(spacing: 2) {
+                        Text(monthYearTitle(for: displayedMonth))
+                            .font(.headline)
+                            .foregroundColor(.primary)
+                        Text(monthSessionsCount == 0
+                             ? "Geen potjes deze maand"
+                             : "\(monthSessionsCount) \(monthSessionsCount == 1 ? "potje" : "potjes") • \(monthActiveDays) \(monthActiveDays == 1 ? "speeldag" : "speeldagen")")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+
+                    Spacer()
+
+                    Button(action: { shiftMonth(by: 1) }) {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(.primary)
+                            .frame(width: 34, height: 34)
+                            .background(Color(UIColor.tertiarySystemGroupedBackground))
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if !isCurrentMonth {
+                    HStack {
+                        Spacer()
+                        Button(action: {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                let today = cal.startOfDay(for: Date())
+                                displayedMonth = Self.startOfMonth(for: today)
+                                selectedDay = today
+                            }
+                        }) {
+                            Label("Naar vandaag", systemImage: "calendar.badge.clock")
+                                .font(.caption2)
+                                .fontWeight(.semibold)
+                                .foregroundColor(.blue)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(Color.blue.opacity(0.12))
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        Spacer()
+                    }
+                }
+
+                // Weekdagen
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
+                    ForEach(weekdays, id: \.self) { wd in
+                        Text(wd)
+                            .font(.caption2)
+                            .fontWeight(.semibold)
+                            .foregroundColor(.secondary)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+
+                // Dagen grid
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 6) {
+                    ForEach(Array(monthDays.enumerated()), id: \.offset) { _, dateOpt in
+                        if let dayDate = dateOpt {
+                            let dayGames = gamesByDayMap[dayDate] ?? []
+                            let hasGames = !dayGames.isEmpty
+                            let isSelected = cal.isDate(dayDate, inSameDayAs: selectedDay)
+                            let isToday = cal.isDateInToday(dayDate)
+                            let dayNum = cal.component(.day, from: dayDate)
+
+                            Button(action: {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                                    selectedDay = dayDate
+                                }
+                            }) {
+                                VStack(spacing: 3) {
+                                    Text("\(dayNum)")
+                                        .font(.system(size: 14, weight: isSelected || hasGames ? .bold : .regular))
+                                        .foregroundColor(
+                                            isSelected ? .white : (hasGames ? .primary : .secondary)
+                                        )
+
+                                    // Gekleurde stipjes voor gespeelde spellen op deze dag
+                                    if hasGames {
+                                        HStack(spacing: 2.5) {
+                                            ForEach(Array(dayGames.prefix(3).enumerated()), id: \.offset) { _, g in
+                                                Circle()
+                                                    .fill(isSelected ? Color.white : gameColor(for: g.gameName))
+                                                    .frame(width: 5, height: 5)
+                                            }
+                                            if dayGames.count > 3 {
+                                                Text("+")
+                                                    .font(.system(size: 8, weight: .black))
+                                                    .foregroundColor(isSelected ? .white : .blue)
+                                            }
+                                        }
+                                        .frame(height: 6)
+                                    } else {
+                                        Spacer()
+                                            .frame(height: 6)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 44)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(
+                                            isSelected
+                                                ? Color.blue
+                                                : (hasGames ? Color.blue.opacity(0.11) : Color.clear)
+                                        )
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .stroke(
+                                            isToday && !isSelected ? Color.blue.opacity(0.75) : Color.clear,
+                                            lineWidth: 1.5
+                                        )
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            Color.clear
+                                .frame(height: 44)
+                        }
+                    }
+                }
+            }
+            .padding(14)
+            .background(Color(UIColor.secondarySystemGroupedBackground))
+            .cornerRadius(16)
+            .shadow(color: .black.opacity(0.05), radius: 6, x: 0, y: 2)
+            .padding(.horizontal)
+
+            // Sessies op de geselecteerde dag
+            if let group = selectedDayGroup {
+                daySection(group)
+                    .padding(.horizontal)
+            } else {
+                VStack(spacing: 10) {
+                    Image(systemName: "calendar.badge.exclamationmark")
+                        .font(.system(size: 30))
+                        .foregroundColor(.secondary.opacity(0.6))
+
+                    Text("Geen spelsessies op \(dayTitle(for: selectedDay))")
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundColor(.primary)
+                        .multilineTextAlignment(.center)
+
+                    if let latestInMonth = monthDays.compactMap({ $0 }).filter({ (gamesByDayMap[$0]?.count ?? 0) > 0 }).max() {
+                        Button(action: {
+                            withAnimation {
+                                selectedDay = latestInMonth
+                            }
+                        }) {
+                            Text("Toon laatste speeldag deze maand (\(formattedDayMonth(latestInMonth)))")
+                                .font(.caption)
+                                .fontWeight(.semibold)
+                                .foregroundColor(.blue)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(Color.blue.opacity(0.12))
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    } else if let latestOverall = filteredGames.max(by: { $0.date < $1.date }) {
+                        Button(action: {
+                            withAnimation {
+                                let d = cal.startOfDay(for: latestOverall.date)
+                                selectedDay = d
+                                displayedMonth = Self.startOfMonth(for: d)
+                            }
+                        }) {
+                            Text("Spring naar laatste speeldag (\(formattedDayMonth(latestOverall.date)))")
+                                .font(.caption)
+                                .fontWeight(.semibold)
+                                .foregroundColor(.blue)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(Color.blue.opacity(0.12))
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity)
+                .background(Color(UIColor.secondarySystemGroupedBackground))
+                .cornerRadius(14)
+                .padding(.horizontal)
+            }
+        }
+    }
+
+    private func shiftMonth(by value: Int) {
+        let cal = Calendar.current
+        guard let nextMonth = cal.date(byAdding: .month, value: value, to: displayedMonth) else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        withAnimation(.easeInOut(duration: 0.2)) {
+            let monthStart = Self.startOfMonth(for: nextMonth)
+            displayedMonth = monthStart
+            // Selecteer automatisch de laatste speeldag in de nieuwe maand als die bestaat
+            let days = daysInMonthGrid(for: monthStart).compactMap { $0 }
+            if let lastActive = days.filter({ (gamesByDayMap[$0]?.count ?? 0) > 0 }).max() {
+                selectedDay = lastActive
+            } else if cal.isDate(monthStart, equalTo: Date(), toGranularity: .month) {
+                selectedDay = cal.startOfDay(for: Date())
+            } else {
+                selectedDay = monthStart
+            }
+        }
+    }
+
+    private func selectMostRecentPlayDateIfNeeded() {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        if gamesByDayMap[today] != nil {
+            selectedDay = today
+            displayedMonth = Self.startOfMonth(for: today)
+        } else if let latest = filteredGames.max(by: { $0.date < $1.date }) {
+            let latestDay = cal.startOfDay(for: latest.date)
+            selectedDay = latestDay
+            displayedMonth = Self.startOfMonth(for: latestDay)
+        }
+    }
+
+    private static func startOfMonth(for date: Date) -> Date {
+        let cal = Calendar.current
+        let comps = cal.dateComponents([.year, .month], from: date)
+        return cal.date(from: comps) ?? cal.startOfDay(for: date)
+    }
+
+    private func daysInMonthGrid(for monthStart: Date) -> [Date?] {
+        let cal = Calendar.current
+        guard let range = cal.range(of: .day, in: .month, for: monthStart) else { return [] }
+        let firstWeekday = cal.component(.weekday, from: monthStart) // 1 = zondag, 2 = maandag, ..., 7 = zaterdag
+        let leadingEmpty = (firstWeekday + 5) % 7 // Maandag = 0, Zondag = 6
+
+        var cells: [Date?] = Array(repeating: nil, count: leadingEmpty)
+        for day in range {
+            if let date = cal.date(byAdding: .day, value: day - 1, to: monthStart) {
+                cells.append(cal.startOfDay(for: date))
+            }
+        }
+        return cells
+    }
+
+    private func monthYearTitle(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "nl_NL")
+        formatter.dateFormat = "MMMM yyyy"
+        return formatter.string(from: date).capitalized
     }
 
     // MARK: - Dag Sectie
