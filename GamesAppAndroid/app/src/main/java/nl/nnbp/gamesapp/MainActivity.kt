@@ -45,6 +45,7 @@ import nl.nnbp.gamesapp.ui.screens.games.nineninenine.NineNineNineBoardGameScree
 import nl.nnbp.gamesapp.ui.screens.settings.CloudSyncScreen
 import nl.nnbp.gamesapp.ui.screens.settings.GegevensbeheerScreen
 import nl.nnbp.gamesapp.ui.screens.settings.OpgeslagenSpelersScreen
+import nl.nnbp.gamesapp.ui.screens.settings.QuickReferenceScreen
 import nl.nnbp.gamesapp.ui.screens.settings.SettingsScreen
 import nl.nnbp.gamesapp.ui.screens.settings.SpelsessiesBeheerScreen
 import nl.nnbp.gamesapp.ui.screens.statistics.StatisticsScreen
@@ -152,7 +153,16 @@ fun GamesAppMainShell() {
                     },
                     onNavigateToCloudSync = {
                         navController.navigate(Screen.CloudSync.route)
+                    },
+                    onNavigateToQuickReference = {
+                        navController.navigate(Screen.QuickReference.route)
                     }
+                )
+            }
+
+            composable(Screen.QuickReference.route) {
+                QuickReferenceScreen(
+                    onNavigateBack = { navController.popBackStack() }
                 )
             }
 

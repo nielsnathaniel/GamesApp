@@ -39,7 +39,8 @@ fun SettingsScreen(
     onNavigateToPlayers: () -> Unit,
     onNavigateToSessions: () -> Unit,
     onNavigateToDataManagement: () -> Unit,
-    onNavigateToCloudSync: () -> Unit
+    onNavigateToCloudSync: () -> Unit,
+    onNavigateToQuickReference: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scoreManager = remember { ScoreManager.getInstance(context) }
@@ -51,7 +52,6 @@ fun SettingsScreen(
     val syncCode by syncManager.syncCode.collectAsState()
 
     var isSoundEnabled by remember { mutableStateOf(soundManager.isSoundEnabled) }
-    var expandedRulesGame by remember { mutableStateOf<String?>(null) }
     var showDisputeDialog by remember { mutableStateOf(false) }
     var showBadgesDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
@@ -338,57 +338,47 @@ fun SettingsScreen(
                 }
             }
 
-            // Inklapbare Spelregels Quick Reference
+            // Spelregels & Quick Reference knop (opent apart scherm met zoekbalk)
             item {
-                SectionTitle(title = "Spelregels Quick Reference")
-            }
-
-            items(GameType.entries) { game ->
-                val isExpanded = expandedRulesGame == game.displayName
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Column(
+                SectionTitle(title = "Spelregels & Quick Reference")
+                AppCard {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                expandedRulesGame = if (isExpanded) null else game.displayName
-                            }
-                            .padding(14.dp)
+                            .clickable { onNavigateToQuickReference() }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Text(
-                                text = game.displayName,
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                            Icon(
-                                imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                contentDescription = null,
-                                tint = Color.Gray
-                            )
-                        }
-
-                        AnimatedVisibility(visible = isExpanded) {
-                            Column(modifier = Modifier.padding(top = 8.dp)) {
-                                Text(
-                                    text = game.description,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(PrimaryBlue.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.MenuBook,
+                                    contentDescription = null,
+                                    tint = PrimaryBlue,
+                                    modifier = Modifier.size(20.dp)
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text("Spelregels & Quick Reference", fontWeight = FontWeight.Bold)
                                 Text(
-                                    text = "Spelers: ${game.minPlayers} tot ${game.maxPlayers} • Scoreverloop: ${if (game.isLowestScoreWins) "Laagste score wint" else "Hoogste score wint"}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = PrimaryBlue
+                                    "Alle ${GameType.entries.size} spellen overzichtelijk met zoekbalk",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.Gray
                                 )
                             }
                         }
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
                     }
                 }
             }
