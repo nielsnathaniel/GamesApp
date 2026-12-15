@@ -16,6 +16,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     object Gegevensbeheer : Screen("data_management", "Gegevensbeheer")
     object CloudSync : Screen("cloud_sync", "Cloud Synchronisatie")
     object QuickReference : Screen("quick_reference", "Spelregels & Quick Reference")
+    object KippenAITrainer : Screen("kippen_ai_trainer", "Kippen Schikken AI Trainen")
     object GameSetup : Screen("game_setup/{gameId}?resume={resume}", "Spel Instellen") {
         fun createRoute(gameId: String, resume: Boolean = false) = "game_setup/$gameId?resume=$resume"
     }

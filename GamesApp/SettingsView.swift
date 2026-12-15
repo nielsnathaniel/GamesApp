@@ -163,6 +163,30 @@ struct SettingsView: View {
                         }
                         .padding(.vertical, 4)
                     }
+
+                    NavigationLink(destination: KippenAITrainerView()) {
+                        HStack(spacing: 14) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 10)
+                                    .fill(Color.purple.opacity(0.15))
+                                    .frame(width: 40, height: 40)
+                                Image(systemName: "brain.head.profile")
+                                    .foregroundColor(.purple)
+                                    .font(.system(size: 18))
+                            }
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Kippen Schikken AI Trainen")
+                                    .font(.headline)
+                                    .foregroundColor(.primary)
+
+                                Text("Train de offline kaartscanner op jouw echte kaarten")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
                 }
 
                 // 3. Over GamesApp, Privacyverklaring & Disclaimer

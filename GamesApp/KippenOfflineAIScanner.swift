@@ -44,6 +44,85 @@ final class KippenOfflineAI {
 
     var learnedSampleCount: Int { cachedObservations.count }
 
+    func sampleCount(for card: KippenCardType) -> Int {
+        cachedObservations.filter { $0.card == card }.count
+    }
+
+    var learnedCardTypesCount: Int {
+        Set(cachedObservations.map(\.card)).count
+    }
+
+    func resetCard(_ card: KippenCardType) {
+        samples.removeAll { $0.cardRawValue == card.rawValue }
+        saveSamples()
+        rebuildCache()
+    }
+
+    /// Train één losse kaart vanuit een camera- of bibliotheekfoto (detecteert automatisch de kaart op tafel!)
+    @discardableResult
+    func learnSingleCard(image: UIImage, card: KippenCardType) -> Bool {
+        guard card != .empty else { return false }
+        let normalized = image.normalizedUpOrientation()
+        guard let cg = normalized.cgImage else { return false }
+
+        // Zoek eerst of Vision de losse kaart-rechthoek strak kan uitsnijden (zodat tafel wegvalt)
+        var targetCG: CGImage = cg
+        let req = VNDetectRectanglesRequest()
+        req.maximumObservations = 5
+        req.minimumConfidence = 0.5
+        req.minimumAspectRatio = 0.40
+        req.maximumAspectRatio = 0.96
+        req.minimumSize = 0.15
+        req.quadratureTolerance = 25
+        let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+        try? handler.perform([req])
+
+        if let bestObs = (req.results ?? []).max(by: {
+            ($0.boundingBox.width * $0.boundingBox.height) < ($1.boundingBox.width * $1.boundingBox.height)
+        }) {
+            let b = bestObs.boundingBox
+            let tl = CGRect(
+                x: b.origin.x * CGFloat(cg.width),
+                y: (1.0 - (b.origin.y + b.height)) * CGFloat(cg.height),
+                width: b.width * CGFloat(cg.width),
+                height: b.height * CGFloat(cg.height)
+            ).integral
+            if tl.width >= 30, tl.height >= 30, let cropped = cg.cropping(to: tl) {
+                targetCG = cropped
+            }
+        } else {
+            // Geen losse rand gevonden: snijd licht 12% rand af rond het midden
+            let insetX = CGFloat(cg.width) * 0.12
+            let insetY = CGFloat(cg.height) * 0.12
+            let centerRect = CGRect(x: insetX, y: insetY, width: CGFloat(cg.width) - insetX * 2, height: CGFloat(cg.height) - insetY * 2).integral
+            if let cropped = cg.cropping(to: centerRect) {
+                targetCG = cropped
+            }
+        }
+
+        guard let fp = computeFeaturePrint(for: targetCG),
+              let data = try? NSKeyedArchiver.archivedData(withRootObject: fp, requiringSecureCoding: true)
+        else { return false }
+
+        let rgb = averageRGB(cgImage: targetCG)
+        let newSample = StoredSample(
+            cardRawValue: card.rawValue,
+            archivedFeaturePrint: data,
+            avgR: rgb.0,
+            avgG: rgb.1,
+            avgB: rgb.2
+        )
+
+        let existingIndices = samples.indices.filter { samples[$0].cardRawValue == card.rawValue }
+        if existingIndices.count >= 10, let oldest = existingIndices.first {
+            samples.remove(at: oldest)
+        }
+        samples.append(newSample)
+        saveSamples()
+        rebuildCache()
+        return true
+    }
+
     private init() {
         loadSamples()
     }
@@ -229,7 +308,8 @@ final class KippenOfflineAI {
             )
         }
 
-        let hasLearnedModel = cachedObservations.count >= 6
+        let hasLearnedModel = cachedObservations.count >= 3
+        let hasFullCatalog = learnedCardTypesCount >= 5
         var results: [KippenCardType] = []
 
         for crop in crops {
@@ -238,15 +318,19 @@ final class KippenOfflineAI {
                 continue
             }
 
+            let heuristicCard = classifyCardWithOCRAndColor(cgImage: cg)
+
             if hasLearnedModel, let fp = computeFeaturePrint(for: cg) {
                 let rgb = averageRGB(cgImage: cg)
-                if let (bestCard, dist) = bestMatchFromLearned(featurePrint: fp, rgb: rgb), dist < 0.72 {
+                // Gebruik Neural Engine match bij sterke gelijkenis (strenger als nog niet alle kaartsoorten zijn geleerd)
+                let maxDist = hasFullCatalog ? 0.68 : 0.48
+                if let (bestCard, dist) = bestMatchFromLearned(featurePrint: fp, rgb: rgb), dist < maxDist {
                     results.append(bestCard)
                     continue
                 }
             }
 
-            results.append(classifyCardWithOCRAndColor(cgImage: cg))
+            results.append(heuristicCard)
         }
 
         return KippenAutoScanResult(
@@ -294,7 +378,7 @@ final class KippenOfflineAI {
             )
 
             let existingIndices = samples.indices.filter { samples[$0].cardRawValue == card.rawValue }
-            if existingIndices.count >= 6, let oldest = existingIndices.first {
+            if existingIndices.count >= 10, let oldest = existingIndices.first {
                 samples.remove(at: oldest)
             }
             samples.append(newSample)

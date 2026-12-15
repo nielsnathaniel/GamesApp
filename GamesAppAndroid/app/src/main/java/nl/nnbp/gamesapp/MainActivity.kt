@@ -46,6 +46,7 @@ import nl.nnbp.gamesapp.ui.screens.games.nineninenine.KippenSchikkenScreen
 import nl.nnbp.gamesapp.ui.screens.games.nineninenine.FlitsScreen
 import nl.nnbp.gamesapp.ui.screens.settings.CloudSyncScreen
 import nl.nnbp.gamesapp.ui.screens.settings.GegevensbeheerScreen
+import nl.nnbp.gamesapp.ui.screens.settings.KippenAITrainerScreen
 import nl.nnbp.gamesapp.ui.screens.settings.OpgeslagenSpelersScreen
 import nl.nnbp.gamesapp.ui.screens.settings.QuickReferenceScreen
 import nl.nnbp.gamesapp.ui.screens.settings.SettingsScreen
@@ -158,12 +159,21 @@ fun GamesAppMainShell() {
                     },
                     onNavigateToQuickReference = {
                         navController.navigate(Screen.QuickReference.route)
+                    },
+                    onNavigateToKippenAITrainer = {
+                        navController.navigate(Screen.KippenAITrainer.route)
                     }
                 )
             }
 
             composable(Screen.QuickReference.route) {
                 QuickReferenceScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(Screen.KippenAITrainer.route) {
+                KippenAITrainerScreen(
                     onNavigateBack = { navController.popBackStack() }
                 )
             }

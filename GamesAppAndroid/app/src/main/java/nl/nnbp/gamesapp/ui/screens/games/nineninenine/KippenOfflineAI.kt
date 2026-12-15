@@ -33,6 +33,35 @@ internal class KippenOfflineAI private constructor(context: Context) {
     val learnedSampleCount: Int
         get() = samples.size
 
+    val learnedCardTypesCount: Int
+        get() = samples.map { it.cardName }.distinct().size
+
+    fun sampleCount(card: KippenCardCell): Int =
+        samples.count { it.cardName == card.name }
+
+    fun resetCard(card: KippenCardCell) {
+        samples.removeAll { it.cardName == card.name }
+        saveSamples()
+    }
+
+    fun learnSingleCard(bitmap: Bitmap, card: KippenCardCell): Boolean {
+        if (card == KippenCardCell.EMPTY) return false
+        val b = detectAutoBounds(bitmap)
+        val x = (bitmap.width * b.left).toInt().coerceIn(0, max(0, bitmap.width - 4))
+        val y = (bitmap.height * b.top).toInt().coerceIn(0, max(0, bitmap.height - 4))
+        val w = max(4, (bitmap.width * b.width()).toInt().coerceAtMost(bitmap.width - x))
+        val h = max(4, (bitmap.height * b.height()).toInt().coerceAtMost(bitmap.height - y))
+        val cropped = Bitmap.createBitmap(bitmap, x, y, w, h)
+        val vec = extractFeatureVector(cropped)
+        val existingIndices = samples.indices.filter { samples[it].cardName == card.name }
+        if (existingIndices.size >= 10) {
+            samples.removeAt(existingIndices.first())
+        }
+        samples.add(StoredKippenSample(cardName = card.name, vector = vec))
+        saveSamples()
+        return true
+    }
+
     fun resetLearnedData() {
         samples.clear()
         prefs.edit().remove("samples_json").apply()
@@ -127,7 +156,7 @@ internal class KippenOfflineAI private constructor(context: Context) {
             if (card == KippenCardCell.EMPTY) continue
             val vec = extractFeatureVector(crops[i])
             val existingIndices = samples.indices.filter { samples[it].cardName == card.name }
-            if (existingIndices.size >= 6) {
+            if (existingIndices.size >= 10) {
                 samples.removeAt(existingIndices.first())
             }
             samples.add(StoredKippenSample(cardName = card.name, vector = vec))
@@ -141,11 +170,14 @@ internal class KippenOfflineAI private constructor(context: Context) {
         if (crops.size != rows * cols) {
             return List(rows * cols) { KippenCardCell.EMPTY } to false
         }
-        val hasLearned = samples.size >= 6
+        val hasLearned = samples.size >= 3
+        val hasFullCatalog = learnedCardTypesCount >= 5
+        val maxDist = if (hasFullCatalog) 3.4f else 2.2f
         val predicted = crops.map { crop ->
             if (hasLearned) {
                 val vec = extractFeatureVector(crop)
-                bestMatchFromLearned(vec) ?: classifyByColorHeuristics(crop)
+                val match = bestMatchWithDistance(vec)
+                if (match != null && match.second < maxDist) match.first else classifyByColorHeuristics(crop)
             } else {
                 classifyByColorHeuristics(crop)
             }
@@ -153,7 +185,7 @@ internal class KippenOfflineAI private constructor(context: Context) {
         return predicted to hasLearned
     }
 
-    private fun bestMatchFromLearned(query: List<Float>): KippenCardCell? {
+    private fun bestMatchWithDistance(query: List<Float>): Pair<KippenCardCell, Float>? {
         val byCard = mutableMapOf<KippenCardCell, MutableList<Float>>()
         for (s in samples) {
             val card = runCatching { KippenCardCell.valueOf(s.cardName) }.getOrNull() ?: continue
@@ -170,7 +202,7 @@ internal class KippenOfflineAI private constructor(context: Context) {
                 bestCard = card
             }
         }
-        return bestCard
+        return bestCard?.let { it to bestDist }
     }
 
     private fun extractFeatureVector(crop: Bitmap): List<Float> {

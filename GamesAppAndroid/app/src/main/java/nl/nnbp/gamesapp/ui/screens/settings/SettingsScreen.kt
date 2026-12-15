@@ -40,7 +40,8 @@ fun SettingsScreen(
     onNavigateToSessions: () -> Unit,
     onNavigateToDataManagement: () -> Unit,
     onNavigateToCloudSync: () -> Unit,
-    onNavigateToQuickReference: () -> Unit
+    onNavigateToQuickReference: () -> Unit,
+    onNavigateToKippenAITrainer: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scoreManager = remember { ScoreManager.getInstance(context) }
@@ -373,6 +374,50 @@ fun SettingsScreen(
                                 Text("Spelregels & Quick Reference", fontWeight = FontWeight.Bold)
                                 Text(
                                     "Alle ${GameType.entries.size} spellen overzichtelijk met zoekbalk",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.Gray
+                                )
+                            }
+                        }
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onNavigateToKippenAITrainer() }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF9C27B0).copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Psychology,
+                                    contentDescription = null,
+                                    tint = Color(0xFF9C27B0),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text("Kippen Schikken AI Trainen", fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Train de offline kaartscanner op jouw echte kaarten",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Color.Gray
                                 )
