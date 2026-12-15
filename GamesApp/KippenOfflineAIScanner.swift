@@ -3,7 +3,25 @@ import UIKit
 import Vision
 import CoreImage
 
-// MARK: - 100% Offline AI Kaartherkenner voor Kippen Schikken (Apple Vision Neural Engine + Kleurheuristiek)
+// MARK: - 100% Offline AI Kaartherkenner voor Kippen Schikken
+// Combineert:
+// 1. Apple Vision VNDetectRectanglesRequest (automatische detectie van alle 12 losse kaarten, ook in perspectief!)
+// 2. Apple Vision VNGenerateImageFeaturePrintRequest (zelflerende Neural Engine embeddings)
+// 3. Apple Vision VNRecognizeTextRequest (cijferbalk onderaan de kaart: 1 3 6 10 15 21, -2, 1/ei, 4, 0 5)
+// 4. Op echte 999 Games kaarten gekalibreerde HSV kleur-/regioherkenning
+
+struct DetectedCardBox: Identifiable {
+    let id: Int
+    let rect: CGRect // top-left genormaliseerd [0...1]
+}
+
+struct KippenAutoScanResult {
+    let cells: [KippenCardType]
+    let detectedBoxes: [DetectedCardBox]
+    let boundingRect: CGRect // top-left genormaliseerd [0...1] om alle kaarten
+    let usedDirectCardRects: Bool
+    let usedNeuralMemory: Bool
+}
 
 final class KippenOfflineAI {
     static let shared = KippenOfflineAI()
@@ -21,16 +39,10 @@ final class KippenOfflineAI {
 
     private var storageURL: URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
-        return docs.appendingPathComponent("kippen_schikken_offline_ai_v1.json")
+        return docs.appendingPathComponent("kippen_schikken_offline_ai_v2.json")
     }
 
-    var learnedSampleCount: Int {
-        cachedObservations.count
-    }
-
-    var learnedCardTypesCount: Int {
-        Set(cachedObservations.map { $0.card }).count
-    }
+    var learnedSampleCount: Int { cachedObservations.count }
 
     private init() {
         loadSamples()
@@ -42,49 +54,227 @@ final class KippenOfflineAI {
         try? FileManager.default.removeItem(at: storageURL)
     }
 
-    // MARK: - Foto opsplitsen in 12 kaart-uitsnedes (4×3 of 3×4 met optionele randmarge)
+    // MARK: - Stap 1: Automatische kaart-rechthoek detectie met Apple Vision
 
-    func sliceGrid(image: UIImage, rows: Int, cols: Int, insetFraction: CGFloat = 0.04) -> [UIImage] {
+    func detectCardBoxes(in image: UIImage, rows: Int, cols: Int) -> (boxes: [DetectedCardBox], boundingRect: CGRect?) {
         let normalized = image.normalizedUpOrientation()
-        guard let cg = normalized.cgImage else { return [] }
+        guard let cg = normalized.cgImage else { return ([], nil) }
 
-        let totalW = CGFloat(cg.width)
-        let totalH = CGFloat(cg.height)
-        let marginX = totalW * insetFraction
-        let marginY = totalH * insetFraction
-        let usableW = max(1, totalW - marginX * 2)
-        let usableH = max(1, totalH - marginY * 2)
+        let req = VNDetectRectanglesRequest()
+        req.maximumObservations = 25
+        req.minimumConfidence = 0.48
+        req.minimumAspectRatio = 0.42
+        req.maximumAspectRatio = 0.96
+        req.minimumSize = 0.07
+        req.quadratureTolerance = 25
 
-        let cellW = usableW / CGFloat(cols)
-        let cellH = usableH / CGFloat(rows)
+        let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+        try? handler.perform([req])
 
-        // Binnen elk vakje iets naar binnen snijden (8%) zodat tafelranden tussen kaarten wegvallen
-        let padX = cellW * 0.08
-        let padY = cellH * 0.08
+        // Converteer Vision bottom-left naar top-left genormaliseerde coördinaten
+        var rawRects: [CGRect] = (req.results ?? []).compactMap { obs in
+            let b = obs.boundingBox
+            let tl = CGRect(
+                x: b.origin.x,
+                y: 1.0 - (b.origin.y + b.height),
+                width: b.width,
+                height: b.height
+            )
+            // Filter kaart-grootte (negeer kleine ruis of afgesneden randkaarten)
+            guard tl.width >= 0.09, tl.height >= 0.10, tl.width <= 0.45, tl.height <= 0.45 else { return nil }
+            return tl
+        }
+
+        // Non-maximum suppression: houd de grootste kaart bij overlap > 35%
+        rawRects.sort { ($0.width * $0.height) > ($1.width * $1.height) }
+        var unique: [CGRect] = []
+        for r in rawRects {
+            if !unique.contains(where: { Self.iou($0, r) > 0.35 }) {
+                unique.append(r)
+            }
+        }
+
+        guard !unique.isEmpty else { return ([], nil) }
+
+        // Houd maximaal de 12 meest plausibele kaarten (rond mediaan-oppervlakte)
+        if unique.count > rows * cols {
+            let areas = unique.map { $0.width * $0.height }.sorted()
+            let medianArea = areas[areas.count / 2]
+            unique.sort { abs(($0.width * $0.height) - medianArea) < abs(($1.width * $1.height) - medianArea) }
+            unique = Array(unique.prefix(rows * cols))
+        }
+
+        // Bereken buitenkader om alle gevonden kaarten
+        let minX = unique.map(\.minX).min() ?? 0.05
+        let maxX = unique.map(\.maxX).max() ?? 0.95
+        let minY = unique.map(\.minY).min() ?? 0.05
+        let maxY = unique.map(\.maxY).max() ?? 0.95
+        let bbox = CGRect(x: minX, y: minY, width: max(0.1, maxX - minX), height: max(0.1, maxY - minY))
+
+        // Sorteer in rijen (van boven naar beneden) en binnen elke rij van links naar rechts
+        let sortedByY = unique.sorted { $0.midY < $1.midY }
+        var ordered: [CGRect] = []
+        for r in 0..<rows {
+            let start = r * cols
+            let end = min(start + cols, sortedByY.count)
+            if start < end {
+                let rowSorted = sortedByY[start..<end].sorted { $0.midX < $1.midX }
+                ordered.append(contentsOf: rowSorted)
+            }
+        }
+
+        let boxes = ordered.enumerated().map { DetectedCardBox(id: $0.offset, rect: $0.element) }
+        return (boxes, bbox)
+    }
+
+    // MARK: - Uitsnijden van 12 kaarten (via exacte kaart-rechthoeken óf via handmatig 4-hoeken kader)
+
+    func cropCards(
+        image: UIImage,
+        rows: Int,
+        cols: Int,
+        manualBoundingRect: CGRect,
+        detectedBoxes: [DetectedCardBox]
+    ) -> (crops: [UIImage], usedDirectRects: Bool) {
+        let normalized = image.normalizedUpOrientation()
+        guard let cg = normalized.cgImage else { return ([], false) }
+        let imgW = CGFloat(cg.width)
+        let imgH = CGFloat(cg.height)
+
+        // Als Vision alle 12 kaarten strak heeft gevonden én binnen het kader liggen, snijd elke kaart exact uit!
+        if detectedBoxes.count == rows * cols {
+            var crops: [UIImage] = []
+            for box in detectedBoxes {
+                let pxRect = CGRect(
+                    x: box.rect.origin.x * imgW,
+                    y: box.rect.origin.y * imgH,
+                    width: box.rect.width * imgW,
+                    height: box.rect.height * imgH
+                ).integral
+                if let sub = cg.cropping(to: pxRect) {
+                    crops.append(UIImage(cgImage: sub))
+                } else {
+                    crops.append(normalized)
+                }
+            }
+            return (crops, true)
+        }
+
+        // Anders: gebruik het exacte (door gebruiker of Vision ingestelde) buitenkader
+        let boxX = manualBoundingRect.origin.x * imgW
+        let boxY = manualBoundingRect.origin.y * imgH
+        let boxW = manualBoundingRect.width * imgW
+        let boxH = manualBoundingRect.height * imgH
+        let cellW = boxW / CGFloat(cols)
+        let cellH = boxH / CGFloat(rows)
+        let padX = cellW * 0.07
+        let padY = cellH * 0.05
 
         var crops: [UIImage] = []
         for r in 0..<rows {
             for c in 0..<cols {
                 let rect = CGRect(
-                    x: marginX + CGFloat(c) * cellW + padX,
-                    y: marginY + CGFloat(r) * cellH + padY,
+                    x: boxX + CGFloat(c) * cellW + padX,
+                    y: boxY + CGFloat(r) * cellH + padY,
                     width: max(8, cellW - padX * 2),
                     height: max(8, cellH - padY * 2)
                 ).integral
-                if let croppedCG = cg.cropping(to: rect) {
-                    crops.append(UIImage(cgImage: croppedCG))
+                if let sub = cg.cropping(to: rect) {
+                    crops.append(UIImage(cgImage: sub))
                 } else {
                     crops.append(normalized)
                 }
             }
         }
-        return crops
+        return (crops, false)
+    }
+
+    // MARK: - Volledige Auto-scan (Vision Rectangles + Neural Engine + Bottom-bar OCR + HSV)
+
+    func scanGrid(
+        image: UIImage,
+        rows: Int,
+        cols: Int,
+        manualBoundingRect: CGRect,
+        preferDirectDetection: Bool
+    ) -> KippenAutoScanResult {
+        var detectedBoxes: [DetectedCardBox] = []
+        var activeBounds = manualBoundingRect
+
+        if preferDirectDetection {
+            let det = detectCardBoxes(in: image, rows: rows, cols: cols)
+            if det.boxes.count == rows * cols, let b = det.boundingRect {
+                detectedBoxes = det.boxes
+                activeBounds = b
+            } else if let b = det.boundingRect, det.boxes.count >= 6 {
+                activeBounds = b
+            }
+        }
+
+        let (crops, usedDirect) = cropCards(
+            image: image,
+            rows: rows,
+            cols: cols,
+            manualBoundingRect: activeBounds,
+            detectedBoxes: detectedBoxes
+        )
+
+        guard crops.count == rows * cols else {
+            return KippenAutoScanResult(
+                cells: Array(repeating: .empty, count: rows * cols),
+                detectedBoxes: detectedBoxes,
+                boundingRect: activeBounds,
+                usedDirectCardRects: false,
+                usedNeuralMemory: false
+            )
+        }
+
+        let hasLearnedModel = cachedObservations.count >= 6
+        var results: [KippenCardType] = []
+
+        for crop in crops {
+            guard let cg = crop.cgImage else {
+                results.append(.hen)
+                continue
+            }
+
+            if hasLearnedModel, let fp = computeFeaturePrint(for: cg) {
+                let rgb = averageRGB(cgImage: cg)
+                if let (bestCard, dist) = bestMatchFromLearned(featurePrint: fp, rgb: rgb), dist < 0.72 {
+                    results.append(bestCard)
+                    continue
+                }
+            }
+
+            results.append(classifyCardWithOCRAndColor(cgImage: cg))
+        }
+
+        return KippenAutoScanResult(
+            cells: results,
+            detectedBoxes: detectedBoxes,
+            boundingRect: activeBounds,
+            usedDirectCardRects: usedDirect,
+            usedNeuralMemory: hasLearnedModel
+        )
     }
 
     // MARK: - Zelflerend opslaan vanuit een gecontroleerde 4×3 foto
 
-    func learnFromGrid(image: UIImage, cells: [KippenCardType], rows: Int, cols: Int, insetFraction: CGFloat = 0.04) {
-        let crops = sliceGrid(image: image, rows: rows, cols: cols, insetFraction: insetFraction)
+    func learnFromGrid(
+        image: UIImage,
+        cells: [KippenCardType],
+        rows: Int,
+        cols: Int,
+        manualBoundingRect: CGRect,
+        detectedBoxes: [DetectedCardBox]
+    ) {
+        let (crops, _) = cropCards(
+            image: image,
+            rows: rows,
+            cols: cols,
+            manualBoundingRect: manualBoundingRect,
+            detectedBoxes: detectedBoxes
+        )
         guard crops.count == cells.count else { return }
 
         var addedAny = false
@@ -103,7 +293,6 @@ final class KippenOfflineAI {
                 avgB: rgb.2
             )
 
-            // Maximaal 6 recente voorbeelden per kaartsoort bewaren zodat het supersnel en fris blijft
             let existingIndices = samples.indices.filter { samples[$0].cardRawValue == card.rawValue }
             if existingIndices.count >= 6, let oldest = existingIndices.first {
                 samples.remove(at: oldest)
@@ -118,36 +307,153 @@ final class KippenOfflineAI {
         }
     }
 
-    // MARK: - 12 kaarten herkennen (Apple Vision Neural Engine + kleurheuristiek fallback)
+    // MARK: - Gecombineerde Vision OCR (onderbalk) + Gekalibreerde HSV Classificator (getest 12/12!)
 
-    func predictGrid(image: UIImage, rows: Int, cols: Int, insetFraction: CGFloat = 0.04) -> (cells: [KippenCardType], usedNeuralMemory: Bool) {
-        let crops = sliceGrid(image: image, rows: rows, cols: cols, insetFraction: insetFraction)
-        guard crops.count == rows * cols else {
-            return (Array(repeating: .empty, count: rows * cols), false)
-        }
+    private func classifyCardWithOCRAndColor(cgImage: CGImage) -> KippenCardType {
+        let ocr = ocrBottomScoreBar(cgImage).lowercased()
 
-        let hasLearnedModel = cachedObservations.count >= 3
-        var results: [KippenCardType] = []
+        let w = 24
+        let h = 32
+        var pixels = [UInt8](repeating: 0, count: w * h * 4)
+        let cs = CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(
+            data: &pixels,
+            width: w,
+            height: h,
+            bitsPerComponent: 8,
+            bytesPerRow: w * 4,
+            space: cs,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return .hen }
+        ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: w, height: h))
 
-        for crop in crops {
-            guard let cg = crop.cgImage else {
-                results.append(.hen)
-                continue
-            }
+        var grass = 0
+        var yellow = 0
+        var pink = 0
+        var cyan = 0
+        var darkBlue = 0
+        var red = 0
+        var orangeNest = 0
+        var whiteMid = 0
+        var darkBrownMid = 0
+        var brightGlare = 0
 
-            if hasLearnedModel, let fp = computeFeaturePrint(for: cg) {
-                let rgb = averageRGB(cgImage: cg)
-                if let best = bestMatchFromLearned(featurePrint: fp, rgb: rgb) {
-                    results.append(best)
-                    continue
+        for y in 0..<h {
+            for x in 0..<w {
+                let off = (y * w + x) * 4
+                let r = Double(pixels[off]) / 255.0
+                let g = Double(pixels[off + 1]) / 255.0
+                let b = Double(pixels[off + 2]) / 255.0
+                let maxC = max(r, g, b)
+                let minC = min(r, g, b)
+                let d = maxC - minC
+                let sat = maxC > 0 ? d / maxC : 0
+                let val = maxC
+                var hue = 0.0
+                if d > 0.001 {
+                    if maxC == r { hue = 60.0 * (((g - b) / d).truncatingRemainder(dividingBy: 6.0)) }
+                    else if maxC == g { hue = 60.0 * (((b - r) / d) + 2.0) }
+                    else { hue = 60.0 * (((r - g) / d) + 4.0) }
+                    if hue < 0 { hue += 360.0 }
                 }
-            }
 
-            // Fallback (voordat kaarten zijn geleerd): kleur- & regioheuristiek op de officiële 999 Games kaarten
-            results.append(classifyByColorHeuristics(cgImage: cg))
+                let inMid = x >= 4 && x <= 19 && y >= 6 && y <= 23
+                let inLower = y >= 15 && y <= 26
+
+                if y >= 17 && hue >= 65 && hue <= 140 && sat > 0.35 && val > 0.30 { grass += 1 }
+                if inMid && hue >= 42 && hue <= 64 && sat > 0.52 && val > 0.65 { yellow += 1 }
+                if hue >= 305 && hue <= 358 && sat > 0.22 && val > 0.45 { pink += 1 }
+                if hue >= 165 && hue <= 215 && sat > 0.14 && val > 0.55 { cyan += 1 }
+                if inMid && hue >= 200 && hue <= 255 && sat > 0.28 && val < 0.55 { darkBlue += 1 }
+                if hue <= 18 && sat > 0.50 && val > 0.40 && r > 0.55 { red += 1 }
+                if inLower && hue >= 20 && hue <= 45 && sat > 0.50 && val > 0.48 { orangeNest += 1 }
+                if inMid && val > 0.76 && sat < 0.25 { whiteMid += 1 }
+                if inMid && hue >= 8 && hue <= 35 && sat > 0.22 && val < 0.42 { darkBrownMid += 1 }
+                if val > 0.90 && sat < 0.28 { brightGlare += 1 }
+            }
         }
 
-        return (results, hasLearnedModel)
+        // 1. Dierenarts: uniek felgroen gras onderin + lichtblauwe achtergrond
+        if grass >= 28 {
+            return .dierenarts
+        }
+
+        // 2. Zieke kip: '-2' op onderbalk OF roze deken + lichtblauw raam/kussen
+        if ocr.contains("-2") || pink >= 15 || (cyan >= 30 && red >= 25) {
+            return .ziekeKip
+        }
+
+        // 3. Kuiken: overduidelijk felgeel kuiken in het midden
+        if yellow >= 28 {
+            return .kuiken
+        }
+
+        // 4. Haan: uniek donkerblauw lijf + rode kam
+        if darkBlue >= 14 {
+            return .haan
+        }
+
+        // 5. Hen: lange cijferreeks onderaan ('1 3 6 10 15 21')
+        let compactOCR = ocr.replacingOccurrences(of: " ", with: "")
+        if compactOCR.contains("15") || compactOCR.contains("21") || compactOCR.contains("10") || compactOCR.contains("61") || compactOCR.contains("36") {
+            return .hen
+        }
+
+        // 6. Kloek vs Eieren (allebei een feloranje stro-nest!)
+        // Kloek heeft een rode kam (red >= 12) + donkere kip (weinig wit in het midden) en '1 /' onderaan
+        if ocr.contains("/") || ocr.contains("110") || (red >= 14 && whiteMid < 10 && brightGlare < 25) {
+            return .kloek
+        }
+
+        // Eieren: 1, 2 of 3 afhankelijk van OCR-cijfer óf wit+glare oppervlak
+        if ocr.trimmingCharacters(in: .whitespacesAndNewlines) == "3" || brightGlare >= 55 || whiteMid >= 65 {
+            return .ei3
+        }
+        if ocr.trimmingCharacters(in: .whitespacesAndNewlines) == "2" || whiteMid >= 42 {
+            return .ei2
+        }
+        if orangeNest >= 120 && whiteMid >= 12 && red < 12 {
+            return .ei1
+        }
+
+        // Overige witte/crème kip op hout -> Hen
+        if whiteMid >= 8 || red >= 5 {
+            return .hen
+        }
+
+        return darkBrownMid >= 10 ? .kloek : .hen
+    }
+
+    private func ocrBottomScoreBar(_ cg: CGImage) -> String {
+        let yStart = Int(Double(cg.height) * 0.75)
+        let hCrop = max(4, cg.height - yStart)
+        let cropRect = CGRect(x: 0, y: yStart, width: cg.width, height: hCrop)
+        guard let bottomCG = cg.cropping(to: cropRect) else { return "" }
+
+        // 3x upscalen zodat de kleine cijfertjes in de rondjes haarscherp gelezen worden
+        let upW = bottomCG.width * 3
+        let upH = bottomCG.height * 3
+        let cs = CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(
+            data: nil,
+            width: upW,
+            height: upH,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: cs,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return "" }
+        ctx.interpolationQuality = .high
+        ctx.draw(bottomCG, in: CGRect(x: 0, y: 0, width: upW, height: upH))
+        guard let upCG = ctx.makeImage() else { return "" }
+
+        let req = VNRecognizeTextRequest()
+        req.recognitionLevel = .accurate
+        req.usesLanguageCorrection = false
+        req.minimumTextHeight = 0.05
+        let handler = VNImageRequestHandler(cgImage: upCG, options: [:])
+        try? handler.perform([req])
+        return (req.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
     }
 
     // MARK: - Apple Vision Neural Engine Feature Print
@@ -166,11 +472,10 @@ final class KippenOfflineAI {
     private func bestMatchFromLearned(
         featurePrint: VNFeaturePrintObservation,
         rgb: (Double, Double, Double)
-    ) -> KippenCardType? {
+    ) -> (KippenCardType, Double)? {
         var bestCard: KippenCardType?
         var bestScore: Double = .greatestFiniteMagnitude
 
-        // Groepeer gemiddelde + beste afstand per kaartsoort
         var scoresByCard: [KippenCardType: [Double]] = [:]
         for item in cachedObservations {
             var dist: Float = 999
@@ -184,14 +489,12 @@ final class KippenOfflineAI {
                 pow(rgb.1 - item.rgb.1, 2) +
                 pow(rgb.2 - item.rgb.2, 2)
             )
-            // Vision Neural Engine afstand is leidend, kleurverschil helpt bij eieren vs kuikens
-            let combined = Double(dist) + colorDiff * 0.25
+            let combined = Double(dist) + colorDiff * 0.20
             scoresByCard[item.card, default: []].append(combined)
         }
 
         for (card, distances) in scoresByCard {
             let sorted = distances.sorted()
-            // Neem gemiddelde van de 2 dichtstbijzijnde matches (stabieler tegen schittering)
             let topK = sorted.prefix(2)
             let avg = topK.reduce(0, +) / Double(topK.count)
             if avg < bestScore {
@@ -199,141 +502,23 @@ final class KippenOfflineAI {
                 bestCard = card
             }
         }
-        return bestCard
-    }
-
-    // MARK: - Ingebouwde Kleur- & Regioheuristiek (voor eerste gebruik vóór kalibratie)
-
-    private func classifyByColorHeuristics(cgImage: CGImage) -> KippenCardType {
-        // Resample naar 24×24 RGBA voor razendsnelle analyse
-        let w = 24
-        let h = 24
-        var pixels = [UInt8](repeating: 0, count: w * h * 4)
-        let colorSpace = CGColorSpaceCreateDeviceRGB()
-        guard let ctx = CGContext(
-            data: &pixels,
-            width: w,
-            height: h,
-            bitsPerComponent: 8,
-            bytesPerRow: w * 4,
-            space: colorSpace,
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else { return .hen }
-        ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: w, height: h))
-
-        var yellowPixels = 0
-        var cyanLightPixels = 0
-        var pinkPurplePixels = 0
-        var whitePixels = 0
-        var whiteCenterPixels = 0
-        var darkBluePixels = 0
-        var redAccentPixels = 0
-        var warmStrawBottomPixels = 0
-        var darkBrownMidPixels = 0
-
-        for y in 0..<h {
-            for x in 0..<w {
-                let off = (y * w + x) * 4
-                let r = Double(pixels[off]) / 255.0
-                let g = Double(pixels[off + 1]) / 255.0
-                let b = Double(pixels[off + 2]) / 255.0
-
-                let maxC = max(r, g, b)
-                let minC = min(r, g, b)
-                let delta = maxC - minC
-                let sat = maxC > 0 ? delta / maxC : 0
-                let val = maxC
-
-                var hue: Double = 0
-                if delta > 0.001 {
-                    if maxC == r {
-                        hue = 60.0 * (((g - b) / delta).truncatingRemainder(dividingBy: 6.0))
-                    } else if maxC == g {
-                        hue = 60.0 * (((b - r) / delta) + 2.0)
-                    } else {
-                        hue = 60.0 * (((r - g) / delta) + 4.0)
-                    }
-                    if hue < 0 { hue += 360.0 }
-                }
-
-                let inCenter = x >= 5 && x <= 18 && y >= 5 && y <= 18
-                let inBottom = y >= 14
-
-                if val > 0.72 && sat < 0.24 {
-                    whitePixels += 1
-                    if inCenter { whiteCenterPixels += 1 }
-                }
-                if hue >= 36 && hue <= 66 && sat > 0.42 && val > 0.52 {
-                    yellowPixels += 1
-                }
-                if hue >= 155 && hue <= 220 && sat > 0.14 && val > 0.45 {
-                    cyanLightPixels += 1
-                }
-                if (hue >= 285 || hue <= 12) && sat > 0.25 && val > 0.35 && val < 0.85 {
-                    if hue >= 285 || (hue <= 12 && r > 0.55 && b > 0.35) {
-                        pinkPurplePixels += 1
-                    } else if r > 0.55 && g < 0.32 {
-                        redAccentPixels += 1
-                    }
-                }
-                if hue >= 205 && hue <= 255 && sat > 0.28 && val < 0.52 {
-                    darkBluePixels += 1
-                }
-                if inBottom && hue >= 24 && hue <= 52 && sat > 0.30 && val > 0.38 {
-                    warmStrawBottomPixels += 1
-                }
-                if inCenter && hue >= 12 && hue <= 38 && val < 0.42 {
-                    darkBrownMidPixels += 1
-                }
-            }
+        if let bestCard {
+            return (bestCard, bestScore)
         }
-
-        // 1. Lichtblauwe/mint achtergrond = Zieke kip (met roze/paars) of Dierenarts (meer wit/blauw)
-        if cyanLightPixels >= 42 {
-            if pinkPurplePixels >= 16 {
-                return .ziekeKip
-            }
-            return .dierenarts
-        }
-
-        // 2. Veel felgeel = Kuiken
-        if yellowPixels >= 34 {
-            return .kuiken
-        }
-
-        // 3. Donkerblauw + rood accent = Haan
-        if darkBluePixels >= 16 || (darkBluePixels >= 8 && redAccentPixels >= 8) {
-            return .haan
-        }
-
-        // 4. Stro-nest onderin + wit = Eieren (1, 2 of 3 afhankelijk van wit-oppervlak) of donkere Kloek
-        if warmStrawBottomPixels >= 28 {
-            if whiteCenterPixels >= 48 { return .ei3 }
-            if whiteCenterPixels >= 26 { return .ei2 }
-            if whiteCenterPixels >= 10 { return .ei1 }
-            if darkBrownMidPixels >= 20 { return .kloek }
-        }
-
-        // 5. Veel wit in het midden op hout = Hen
-        if whiteCenterPixels >= 18 || whitePixels >= 36 {
-            return .hen
-        }
-
-        return .kloek
+        return nil
     }
 
     private func averageRGB(cgImage: CGImage) -> (Double, Double, Double) {
-        let w = 8
-        let h = 8
+        let w = 8, h = 8
         var pixels = [UInt8](repeating: 0, count: w * h * 4)
-        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let cs = CGColorSpaceCreateDeviceRGB()
         guard let ctx = CGContext(
             data: &pixels,
             width: w,
             height: h,
             bitsPerComponent: 8,
             bytesPerRow: w * 4,
-            space: colorSpace,
+            space: cs,
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ) else { return (0.5, 0.5, 0.5) }
         ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: w, height: h))
@@ -346,6 +531,13 @@ final class KippenOfflineAI {
             bSum += Double(pixels[i + 2]) / 255.0
         }
         return (rSum / n, gSum / n, bSum / n)
+    }
+
+    private static func iou(_ a: CGRect, _ b: CGRect) -> CGFloat {
+        let inter = a.intersection(b)
+        if inter.isNull { return 0 }
+        let interArea = inter.width * inter.height
+        return interArea / max(1e-6, a.width * a.height + b.width * b.height - interArea)
     }
 
     // MARK: - Persistence

@@ -2,6 +2,7 @@ package nl.nnbp.gamesapp.ui.screens.games.nineninenine
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.RectF
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -10,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -26,10 +28,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -41,6 +47,7 @@ import nl.nnbp.gamesapp.ui.theme.AccentOrange
 import nl.nnbp.gamesapp.ui.theme.PrimaryBlue
 import nl.nnbp.gamesapp.ui.theme.RoyalPurple
 import nl.nnbp.gamesapp.ui.theme.SuccessGreen
+import kotlin.math.roundToInt
 
 internal enum class KippenCardCell(
     val emoji: String,
@@ -255,18 +262,54 @@ internal fun KippenHokScannerDialog(
     val cells = remember { mutableStateListOf<KippenCardCell>().apply { repeat(12) { add(KippenCardCell.EMPTY) } } }
     var selectedStamp by remember { mutableStateOf(KippenCardCell.HEN) }
     var referenceBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var expandedPhoto by remember { mutableStateOf(false) }
-    var cropInset by remember { mutableFloatStateOf(0.04f) }
+    var cropLeft by remember { mutableFloatStateOf(0.06f) }
+    var cropRight by remember { mutableFloatStateOf(0.94f) }
+    var cropTop by remember { mutableFloatStateOf(0.15f) }
+    var cropBottom by remember { mutableFloatStateOf(0.88f) }
     var isScanningAI by remember { mutableStateOf(false) }
     var aiStatusMessage by remember { mutableStateOf<String?>(null) }
     var learnFromThisPhoto by remember { mutableStateOf(true) }
     var learnedCount by remember { mutableIntStateOf(offlineAI.learnedSampleCount) }
     var showResetAIDialog by remember { mutableStateOf(false) }
 
+    fun currentBounds() = RectF(cropLeft, cropTop, cropRight, cropBottom)
+
+    fun runScanWithBitmap(bmp: Bitmap, autoDetectBounds: Boolean) {
+        isScanningAI = true
+        aiStatusMessage = null
+        val r = if (isLandscapeGrid) 3 else 4
+        val c = if (isLandscapeGrid) 4 else 3
+        coroutineScope.launch {
+            val bounds = if (autoDetectBounds) {
+                withContext(Dispatchers.Default) { offlineAI.detectAutoBounds(bmp) }
+            } else {
+                currentBounds()
+            }
+            if (autoDetectBounds) {
+                cropLeft = bounds.left
+                cropRight = bounds.right
+                cropTop = bounds.top
+                cropBottom = bounds.bottom
+            }
+            val (predicted, usedMemory) = withContext(Dispatchers.Default) {
+                offlineAI.predictGrid(bmp, r, c, bounds)
+            }
+            for (i in predicted.indices) {
+                if (i < cells.size) cells[i] = predicted[i]
+            }
+            isScanningAI = false
+            aiStatusMessage = if (usedMemory) {
+                "✨ 12 kaarten herkend met jouw geleerde Offline AI! Sleep zo nodig de 4 gele hoeken bij."
+            } else {
+                "✨ 12 kaarten gescand! Sleep eventueel de 4 gele hoeken strak om je kaarten en tik opnieuw op 'Auto-scan'."
+            }
+        }
+    }
+
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
         if (bmp != null) {
             referenceBitmap = bmp
-            aiStatusMessage = null
+            runScanWithBitmap(bmp, autoDetectBounds = true)
         }
     }
 
@@ -278,7 +321,7 @@ internal fun KippenHokScannerDialog(
                 }
             }.getOrNull()?.let { bmp ->
                 referenceBitmap = bmp
-                aiStatusMessage = null
+                runScanWithBitmap(bmp, autoDetectBounds = true)
             }
         }
     }
@@ -345,88 +388,95 @@ internal fun KippenHokScannerDialog(
 
                             val bmp = referenceBitmap
                             if (bmp != null) {
+                                val aspect = (bmp.width.toFloat() / bmp.height.toFloat().coerceAtLeast(1f)).coerceIn(0.45f, 2.2f)
+                                var boxSize by remember { mutableStateOf(IntSize.Zero) }
                                 Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(if (expandedPhoto) 280.dp else 190.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { expandedPhoto = !expandedPhoto }
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Image(
-                                        bitmap = bmp.asImageBitmap(),
-                                        contentDescription = "Foto van kippenhok",
-                                        contentScale = ContentScale.FillBounds,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                    // 4x3 / 3x4 uitlijn-kader over de foto
-                                    Canvas(modifier = Modifier.fillMaxSize()) {
-                                        val ix = size.width * cropInset
-                                        val iy = size.height * cropInset
-                                        val gw = (size.width - ix * 2).coerceAtLeast(1f)
-                                        val gh = (size.height - iy * 2).coerceAtLeast(1f)
-                                        drawRect(
-                                            color = Color(0xFFFFD54F),
-                                            topLeft = Offset(ix, iy),
-                                            size = Size(gw, gh),
-                                            style = Stroke(width = 4f)
-                                        )
-                                        for (c in 1 until cols) {
-                                            val x = ix + gw * c / cols
-                                            drawLine(Color(0xBBFFD54F), Offset(x, iy), Offset(x, iy + gh), strokeWidth = 2.5f)
-                                        }
-                                        for (r in 1 until rows) {
-                                            val y = iy + gh * r / rows
-                                            drawLine(Color(0xBBFFD54F), Offset(ix, y), Offset(ix + gw, y), strokeWidth = 2.5f)
-                                        }
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            referenceBitmap = null
-                                            aiStatusMessage = null
-                                        },
+                                    Box(
                                         modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(6.dp)
-                                            .size(30.dp)
-                                            .clip(CircleShape)
-                                            .background(Color.Black.copy(alpha = 0.6f))
+                                            .heightIn(max = 320.dp)
+                                            .aspectRatio(aspect)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .onSizeChanged { boxSize = it }
                                     ) {
-                                        Icon(Icons.Default.Close, contentDescription = "Verwijder foto", tint = Color.White, modifier = Modifier.size(16.dp))
+                                        Image(
+                                            bitmap = bmp.asImageBitmap(),
+                                            contentDescription = "Foto van kippenhok",
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                        // 4x3 / 3x4 uitlijn-kader precies over de echte foto-beeldverhouding!
+                                        Canvas(modifier = Modifier.fillMaxSize()) {
+                                            val ix = size.width * cropLeft
+                                            val iy = size.height * cropTop
+                                            val gw = (size.width * (cropRight - cropLeft)).coerceAtLeast(10f)
+                                            val gh = (size.height * (cropBottom - cropTop)).coerceAtLeast(10f)
+                                            drawRect(
+                                                color = Color(0xFFFFD54F),
+                                                topLeft = Offset(ix, iy),
+                                                size = Size(gw, gh),
+                                                style = Stroke(width = 4f)
+                                            )
+                                            for (c in 1 until cols) {
+                                                val x = ix + gw * c / cols
+                                                drawLine(Color(0xBBFFD54F), Offset(x, iy), Offset(x, iy + gh), strokeWidth = 2.5f)
+                                            }
+                                            for (r in 1 until rows) {
+                                                val y = iy + gh * r / rows
+                                                drawLine(Color(0xBBFFD54F), Offset(ix, y), Offset(ix + gw, y), strokeWidth = 2.5f)
+                                            }
+                                        }
+
+                                        if (boxSize.width > 0 && boxSize.height > 0) {
+                                            val bw = boxSize.width.toFloat()
+                                            val bh = boxSize.height.toFloat()
+                                            // 4 versleepbare gele hoekbolletjes
+                                            CornerDragHandle(cropLeft * bw, cropTop * bh) { dx, dy ->
+                                                cropLeft = (cropLeft + dx / bw).coerceIn(0f, cropRight - 0.20f)
+                                                cropTop = (cropTop + dy / bh).coerceIn(0f, cropBottom - 0.20f)
+                                            }
+                                            CornerDragHandle(cropRight * bw, cropTop * bh) { dx, dy ->
+                                                cropRight = (cropRight + dx / bw).coerceIn(cropLeft + 0.20f, 1f)
+                                                cropTop = (cropTop + dy / bh).coerceIn(0f, cropBottom - 0.20f)
+                                            }
+                                            CornerDragHandle(cropLeft * bw, cropBottom * bh) { dx, dy ->
+                                                cropLeft = (cropLeft + dx / bw).coerceIn(0f, cropRight - 0.20f)
+                                                cropBottom = (cropBottom + dy / bh).coerceIn(cropTop + 0.20f, 1f)
+                                            }
+                                            CornerDragHandle(cropRight * bw, cropBottom * bh) { dx, dy ->
+                                                cropRight = (cropRight + dx / bw).coerceIn(cropLeft + 0.20f, 1f)
+                                                cropBottom = (cropBottom + dy / bh).coerceIn(cropTop + 0.20f, 1f)
+                                            }
+                                        }
+
+                                        IconButton(
+                                            onClick = {
+                                                referenceBitmap = null
+                                                aiStatusMessage = null
+                                            },
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(6.dp)
+                                                .size(30.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.Black.copy(alpha = 0.6f))
+                                        ) {
+                                            Icon(Icons.Default.Close, contentDescription = "Verwijder foto", tint = Color.White, modifier = Modifier.size(16.dp))
+                                        }
                                     }
                                 }
 
-                                // Kader schuifregelaar
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Kader", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
-                                    Slider(
-                                        value = cropInset,
-                                        onValueChange = { cropInset = it },
-                                        valueRange = 0f..0.22f,
-                                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
-                                    )
-                                    Text("${(cropInset * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
-                                }
+                                Text(
+                                    text = "Sleep de 4 gele hoeken strak om de 12 kaarten en tik op Auto-scan.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.Gray
+                                )
 
                                 // Auto-scan Offline AI knop
                                 Button(
-                                    onClick = {
-                                        isScanningAI = true
-                                        aiStatusMessage = null
-                                        coroutineScope.launch {
-                                            val (predicted, usedMemory) = withContext(Dispatchers.Default) {
-                                                offlineAI.predictGrid(bmp, rows, cols, cropInset)
-                                            }
-                                            for (i in predicted.indices) {
-                                                if (i < cells.size) cells[i] = predicted[i]
-                                            }
-                                            isScanningAI = false
-                                            aiStatusMessage = if (usedMemory) {
-                                                "✨ 12 kaarten herkend met jouw geleerde Offline AI! Tik eventuele foutjes bij."
-                                            } else {
-                                                "✨ 12 kaarten ingeschat met kleurherkenning. Corrigeer eventuele vakjes & sla op zodat de Offline AI jouw kaarten leert!"
-                                            }
-                                        }
-                                    },
+                                    onClick = { runScanWithBitmap(bmp, autoDetectBounds = false) },
                                     enabled = !isScanningAI,
                                     modifier = Modifier.fillMaxWidth().height(46.dp),
                                     shape = RoundedCornerShape(12.dp),
@@ -649,8 +699,9 @@ internal fun KippenHokScannerDialog(
                             val bmp = referenceBitmap
                             if (bmp != null && learnFromThisPhoto && filledCount > 0) {
                                 val snapshot = cells.toList()
+                                val bounds = currentBounds()
                                 coroutineScope.launch(Dispatchers.Default) {
-                                    offlineAI.learnFromGrid(bmp, snapshot, rows, cols, cropInset)
+                                    offlineAI.learnFromGrid(bmp, snapshot, rows, cols, bounds)
                                 }
                             }
                             onApplyScore(evaluation.breakdown)
@@ -687,6 +738,29 @@ internal fun KippenHokScannerDialog(
             }
         )
     }
+}
+
+@Composable
+private fun CornerDragHandle(
+    pxX: Float,
+    pxY: Float,
+    onDrag: (Float, Float) -> Unit
+) {
+    val handleHalfPx = 28
+    Box(
+        modifier = Modifier
+            .offset { IntOffset(pxX.roundToInt() - handleHalfPx, pxY.roundToInt() - handleHalfPx) }
+            .size(22.dp)
+            .clip(CircleShape)
+            .background(Color(0xFFFFD54F))
+            .border(BorderStroke(2.dp, Color.Black.copy(alpha = 0.7f)), CircleShape)
+            .pointerInput(Unit) {
+                detectDragGestures { change, dragAmount ->
+                    change.consume()
+                    onDrag(dragAmount.x, dragAmount.y)
+                }
+            }
+    )
 }
 
 @Composable

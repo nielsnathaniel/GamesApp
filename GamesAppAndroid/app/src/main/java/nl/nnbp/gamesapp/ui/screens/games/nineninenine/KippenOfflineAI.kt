@@ -3,14 +3,17 @@ package nl.nnbp.gamesapp.ui.screens.games.nineninenine
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
+import android.graphics.RectF
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
-// 100% Offline AI kaartherkenner voor Kippen Schikken (multi-zone RGB + HSV feature matching + kleurheuristiek)
+// 100% Offline AI kaartherkenner voor Kippen Schikken op Android
+// Met automatische kaart-kader detectie + onafhankelijk 4-hoeken uitsnijden + zelflerende feature-matching + gekalibreerde HSV herkenning
 
 @Serializable
 private data class StoredKippenSample(
@@ -19,7 +22,7 @@ private data class StoredKippenSample(
 )
 
 internal class KippenOfflineAI private constructor(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("kippen_offline_ai_v1", Context.MODE_PRIVATE)
+    private val prefs = context.applicationContext.getSharedPreferences("kippen_offline_ai_v2", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
     private val samples = mutableListOf<StoredKippenSample>()
 
@@ -35,23 +38,77 @@ internal class KippenOfflineAI private constructor(context: Context) {
         prefs.edit().remove("samples_json").apply()
     }
 
-    fun sliceGrid(bitmap: Bitmap, rows: Int, cols: Int, insetFraction: Float = 0.04f): List<Bitmap> {
+    // Detecteert automatisch het buitenkader [0..1] rond de kaarten tegen de tafel-achtergrond
+    fun detectAutoBounds(bitmap: Bitmap): RectF {
+        val w = 48
+        val h = 64
+        val small = Bitmap.createScaledBitmap(bitmap, w, h, true)
+
+        // Schat achtergrondkleur van de tafel uit de 4 randstroken
+        var bgR = 0f
+        var bgG = 0f
+        var bgB = 0f
+        var bgCount = 0
+        for (x in 0 until w) {
+            for (y in listOf(0, 1, h - 2, h - 1)) {
+                val p = small.getPixel(x, y)
+                bgR += AndroidColor.red(p)
+                bgG += AndroidColor.green(p)
+                bgB += AndroidColor.blue(p)
+                bgCount++
+            }
+        }
+        bgR /= max(1, bgCount)
+        bgG /= max(1, bgCount)
+        bgB /= max(1, bgCount)
+
+        val rowCounts = IntArray(h)
+        val colCounts = IntArray(w)
+        for (y in 2 until h - 2) {
+            for (x in 2 until w - 2) {
+                val p = small.getPixel(x, y)
+                val dr = abs(AndroidColor.red(p) - bgR)
+                val dg = abs(AndroidColor.green(p) - bgG)
+                val db = abs(AndroidColor.blue(p) - bgB)
+                // Kaart-pixel wijkt duidelijk af van de achtergrondkleur van de tafel
+                if (dr + dg + db > 105f) {
+                    rowCounts[y]++
+                    colCounts[x]++
+                }
+            }
+        }
+
+        val minRowHits = (w * 0.18f).toInt()
+        val minColHits = (h * 0.18f).toInt()
+        val topIdx = (2 until h - 2).firstOrNull { rowCounts[it] >= minRowHits } ?: 6
+        val botIdx = (h - 3 downTo 2).firstOrNull { rowCounts[it] >= minRowHits } ?: (h - 7)
+        val leftIdx = (2 until w - 2).firstOrNull { colCounts[it] >= minColHits } ?: 3
+        val rightIdx = (w - 3 downTo 2).firstOrNull { colCounts[it] >= minColHits } ?: (w - 4)
+
+        val left = (leftIdx.toFloat() / w).coerceIn(0.02f, 0.35f)
+        val right = ((rightIdx + 1).toFloat() / w).coerceIn(left + 0.30f, 0.98f)
+        val top = (topIdx.toFloat() / h).coerceIn(0.02f, 0.40f)
+        val bottom = ((botIdx + 1).toFloat() / h).coerceIn(top + 0.30f, 0.98f)
+        return RectF(left, top, right, bottom)
+    }
+
+    fun sliceGrid(bitmap: Bitmap, rows: Int, cols: Int, bounds: RectF): List<Bitmap> {
         val totalW = bitmap.width
         val totalH = bitmap.height
-        val marginX = (totalW * insetFraction).toInt()
-        val marginY = (totalH * insetFraction).toInt()
-        val usableW = max(1, totalW - marginX * 2)
-        val usableH = max(1, totalH - marginY * 2)
+        val startX = (totalW * bounds.left).toInt().coerceIn(0, max(0, totalW - 4))
+        val startY = (totalH * bounds.top).toInt().coerceIn(0, max(0, totalH - 4))
+        val usableW = max(4, (totalW * bounds.width()).toInt().coerceAtMost(totalW - startX))
+        val usableH = max(4, (totalH * bounds.height()).toInt().coerceAtMost(totalH - startY))
         val cellW = usableW / cols
         val cellH = usableH / rows
         val padX = (cellW * 0.08f).toInt()
-        val padY = (cellH * 0.08f).toInt()
+        val padY = (cellH * 0.06f).toInt()
 
         val result = mutableListOf<Bitmap>()
         for (r in 0 until rows) {
             for (c in 0 until cols) {
-                val x = (marginX + c * cellW + padX).coerceIn(0, max(0, totalW - 2))
-                val y = (marginY + r * cellH + padY).coerceIn(0, max(0, totalH - 2))
+                val x = (startX + c * cellW + padX).coerceIn(0, max(0, totalW - 2))
+                val y = (startY + r * cellH + padY).coerceIn(0, max(0, totalH - 2))
                 val w = max(2, min(cellW - padX * 2, totalW - x))
                 val h = max(2, min(cellH - padY * 2, totalH - y))
                 result.add(Bitmap.createBitmap(bitmap, x, y, w, h))
@@ -60,8 +117,8 @@ internal class KippenOfflineAI private constructor(context: Context) {
         return result
     }
 
-    fun learnFromGrid(bitmap: Bitmap, cells: List<KippenCardCell>, rows: Int, cols: Int, insetFraction: Float = 0.04f) {
-        val crops = sliceGrid(bitmap, rows, cols, insetFraction)
+    fun learnFromGrid(bitmap: Bitmap, cells: List<KippenCardCell>, rows: Int, cols: Int, bounds: RectF) {
+        val crops = sliceGrid(bitmap, rows, cols, bounds)
         if (crops.size != cells.size) return
 
         var added = false
@@ -79,12 +136,12 @@ internal class KippenOfflineAI private constructor(context: Context) {
         if (added) saveSamples()
     }
 
-    fun predictGrid(bitmap: Bitmap, rows: Int, cols: Int, insetFraction: Float = 0.04f): Pair<List<KippenCardCell>, Boolean> {
-        val crops = sliceGrid(bitmap, rows, cols, insetFraction)
+    fun predictGrid(bitmap: Bitmap, rows: Int, cols: Int, bounds: RectF): Pair<List<KippenCardCell>, Boolean> {
+        val crops = sliceGrid(bitmap, rows, cols, bounds)
         if (crops.size != rows * cols) {
             return List(rows * cols) { KippenCardCell.EMPTY } to false
         }
-        val hasLearned = samples.size >= 3
+        val hasLearned = samples.size >= 6
         val predicted = crops.map { crop ->
             if (hasLearned) {
                 val vec = extractFeatureVector(crop)
@@ -117,10 +174,9 @@ internal class KippenOfflineAI private constructor(context: Context) {
     }
 
     private fun extractFeatureVector(crop: Bitmap): List<Float> {
-        // 1. 6x6 RGB spatial layout (108 waarden)
-        val small = Bitmap.createScaledBitmap(crop, 6, 6, true)
-        val features = ArrayList<Float>(128)
-        for (y in 0 until 6) {
+        val small = Bitmap.createScaledBitmap(crop, 6, 8, true)
+        val features = ArrayList<Float>(164)
+        for (y in 0 until 8) {
             for (x in 0 until 6) {
                 val p = small.getPixel(x, y)
                 features.add(AndroidColor.red(p) / 255f)
@@ -129,14 +185,13 @@ internal class KippenOfflineAI private constructor(context: Context) {
             }
         }
 
-        // 2. 12-bin Hue histogram + 8-bin Saturation/Value profiel op 16x16 (20 waarden)
-        val med = Bitmap.createScaledBitmap(crop, 16, 16, true)
+        val med = Bitmap.createScaledBitmap(crop, 16, 20, true)
         val hueBins = FloatArray(12)
         val satBins = FloatArray(4)
         val valBins = FloatArray(4)
         val hsv = FloatArray(3)
-        val totalPixels = 256f
-        for (y in 0 until 16) {
+        val totalPixels = 320f
+        for (y in 0 until 20) {
             for (x in 0 until 16) {
                 AndroidColor.colorToHSV(med.getPixel(x, y), hsv)
                 val hBin = ((hsv[0] / 30f).toInt()).coerceIn(0, 11)
@@ -163,69 +218,59 @@ internal class KippenOfflineAI private constructor(context: Context) {
         return sqrt(sum)
     }
 
-    // Ingebouwde HSV kleur- & regioheuristiek voor eerste gebruik vóór training
+    // Op echte 999 Games Kippen Schikken kaarten gekalibreerde HSV-classificator
     private fun classifyByColorHeuristics(crop: Bitmap): KippenCardCell {
         val w = 24
-        val h = 24
+        val h = 32
         val scaled = Bitmap.createScaledBitmap(crop, w, h, true)
         val hsv = FloatArray(3)
 
-        var yellowPixels = 0
-        var cyanLightPixels = 0
-        var pinkPurplePixels = 0
-        var whitePixels = 0
-        var whiteCenterPixels = 0
-        var darkBluePixels = 0
-        var redAccentPixels = 0
-        var warmStrawBottomPixels = 0
-        var darkBrownMidPixels = 0
+        var grass = 0
+        var yellow = 0
+        var pink = 0
+        var cyan = 0
+        var darkBlue = 0
+        var red = 0
+        var orangeNest = 0
+        var whiteMid = 0
+        var darkBrownMid = 0
+        var brightGlare = 0
 
         for (y in 0 until h) {
             for (x in 0 until w) {
                 val p = scaled.getPixel(x, y)
                 val r = AndroidColor.red(p) / 255f
-                val g = AndroidColor.green(p) / 255f
-                val b = AndroidColor.blue(p) / 255f
                 AndroidColor.colorToHSV(p, hsv)
                 val hue = hsv[0]
                 val sat = hsv[1]
                 val value = hsv[2]
 
-                val inCenter = x in 5..18 && y in 5..18
-                val inBottom = y >= 14
+                val inMid = x in 4..19 && y in 6..23
+                val inLower = y in 15..26
 
-                if (value > 0.72f && sat < 0.24f) {
-                    whitePixels++
-                    if (inCenter) whiteCenterPixels++
-                }
-                if (hue in 36f..66f && sat > 0.42f && value > 0.52f) yellowPixels++
-                if (hue in 155f..220f && sat > 0.14f && value > 0.45f) cyanLightPixels++
-                if ((hue >= 285f || hue <= 12f) && sat > 0.25f && value in 0.35f..0.85f) {
-                    if (hue >= 285f || (hue <= 12f && r > 0.55f && b > 0.35f)) {
-                        pinkPurplePixels++
-                    } else if (r > 0.55f && g < 0.32f) {
-                        redAccentPixels++
-                    }
-                }
-                if (hue in 205f..255f && sat > 0.28f && value < 0.52f) darkBluePixels++
-                if (inBottom && hue in 24f..52f && sat > 0.30f && value > 0.38f) warmStrawBottomPixels++
-                if (inCenter && hue in 12f..38f && value < 0.42f) darkBrownMidPixels++
+                if (y >= 17 && hue in 65f..140f && sat > 0.35f && value > 0.30f) grass++
+                if (inMid && hue in 42f..64f && sat > 0.52f && value > 0.65f) yellow++
+                if (hue in 305f..358f && sat > 0.22f && value > 0.45f) pink++
+                if (hue in 165f..215f && sat > 0.14f && value > 0.55f) cyan++
+                if (inMid && hue in 200f..255f && sat > 0.28f && value < 0.55f) darkBlue++
+                if (hue <= 18f && sat > 0.50f && value > 0.40f && r > 0.55f) red++
+                if (inLower && hue in 20f..45f && sat > 0.50f && value > 0.48f) orangeNest++
+                if (inMid && value > 0.76f && sat < 0.25f) whiteMid++
+                if (inMid && hue in 8f..35f && sat > 0.22f && value < 0.42f) darkBrownMid++
+                if (value > 0.90f && sat < 0.28f) brightGlare++
             }
         }
 
-        if (cyanLightPixels >= 42) {
-            return if (pinkPurplePixels >= 16) KippenCardCell.ZIEKE_KIP else KippenCardCell.DIERENARTS
-        }
-        if (yellowPixels >= 34) return KippenCardCell.KUIKEN
-        if (darkBluePixels >= 16 || (darkBluePixels >= 8 && redAccentPixels >= 8)) return KippenCardCell.HAAN
-        if (warmStrawBottomPixels >= 28) {
-            if (whiteCenterPixels >= 48) return KippenCardCell.EI3
-            if (whiteCenterPixels >= 26) return KippenCardCell.EI2
-            if (whiteCenterPixels >= 10) return KippenCardCell.EI1
-            if (darkBrownMidPixels >= 20) return KippenCardCell.KLOEK
-        }
-        if (whiteCenterPixels >= 18 || whitePixels >= 36) return KippenCardCell.HEN
-        return KippenCardCell.KLOEK
+        if (grass >= 28) return KippenCardCell.DIERENARTS
+        if (pink >= 15 || (cyan >= 30 && red >= 25)) return KippenCardCell.ZIEKE_KIP
+        if (yellow >= 28) return KippenCardCell.KUIKEN
+        if (darkBlue >= 14) return KippenCardCell.HAAN
+        if (red >= 14 && whiteMid < 10 && brightGlare < 25) return KippenCardCell.KLOEK
+        if (brightGlare >= 55 || whiteMid >= 65) return KippenCardCell.EI3
+        if (whiteMid >= 42) return KippenCardCell.EI2
+        if (orangeNest >= 120 && whiteMid >= 12 && red < 12) return KippenCardCell.EI1
+        if (whiteMid >= 8 || red >= 5) return KippenCardCell.HEN
+        return if (darkBrownMid >= 10) KippenCardCell.KLOEK else KippenCardCell.HEN
     }
 
     private fun loadSamples() {

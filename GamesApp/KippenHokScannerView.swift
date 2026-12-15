@@ -320,12 +320,27 @@ struct KippenHokScannerSheet: View {
     @State private var showCamera: Bool = false
     @State private var photoPickerItem: PhotosPickerItem? = nil
     @State private var showLargePhoto: Bool = false
-    @State private var cropInset: CGFloat = 0.04
+    // Onafhankelijk versleepbaar kader [0...1] in echte fotocoördinaten (werkt voor portrait én landscape!)
+    @State private var cropLeft: CGFloat = 0.06
+    @State private var cropRight: CGFloat = 0.94
+    @State private var cropTop: CGFloat = 0.15
+    @State private var cropBottom: CGFloat = 0.88
+    @State private var detectedBoxes: [DetectedCardBox] = []
+    @State private var useManualCrop: Bool = false
     @State private var isScanningAI: Bool = false
     @State private var aiStatusMessage: String? = nil
     @State private var learnFromThisPhoto: Bool = true
     @State private var learnedCount: Int = KippenOfflineAI.shared.learnedSampleCount
     @State private var showResetAIAlert: Bool = false
+
+    private var manualBoundingRect: CGRect {
+        CGRect(
+            x: cropLeft,
+            y: cropTop,
+            width: max(0.15, cropRight - cropLeft),
+            height: max(0.15, cropBottom - cropTop)
+        )
+    }
 
     private var rows: Int { isLandscapeGrid ? 3 : 4 }
     private var cols: Int { isLandscapeGrid ? 4 : 3 }
@@ -370,8 +385,7 @@ struct KippenHokScannerSheet: View {
             }
             .sheet(isPresented: $showCamera) {
                 KippenCameraPicker { image in
-                    referencePhoto = image
-                    aiStatusMessage = nil
+                    handleNewPhoto(image)
                 }
             }
             .onChange(of: photoPickerItem) { _, newItem in
@@ -380,8 +394,7 @@ struct KippenHokScannerSheet: View {
                     if let data = try? await newItem.loadTransferable(type: Data.self),
                        let img = UIImage(data: data) {
                         await MainActor.run {
-                            referencePhoto = img
-                            aiStatusMessage = nil
+                            handleNewPhoto(img)
                         }
                     }
                 }
@@ -434,114 +447,154 @@ struct KippenHokScannerSheet: View {
             }
 
             if let img = referencePhoto {
-                ZStack(alignment: .topTrailing) {
-                    Image(uiImage: img)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxWidth: .infinity)
-                        .frame(maxHeight: showLargePhoto ? 320 : 210)
-                        .overlay {
-                            // 4x3 / 3x4 uitlijn-raster over de foto zodat je exact ziet wat de Offline AI uitsnijdt
-                            GeometryReader { geo in
-                                let insetX = geo.size.width * cropInset
-                                let insetY = geo.size.height * cropInset
-                                let gridW = max(1, geo.size.width - insetX * 2)
-                                let gridH = max(1, geo.size.height - insetY * 2)
-                                ZStack(alignment: .topLeading) {
-                                    // Buitenkader
-                                    Rectangle()
-                                        .stroke(Color.yellow.opacity(0.9), lineWidth: 2)
-                                        .frame(width: gridW, height: gridH)
-                                        .offset(x: insetX, y: insetY)
+                let imgAspect = max(0.4, img.size.width / max(1, img.size.height))
+                HStack {
+                    Spacer(minLength: 0)
+                    ZStack(alignment: .topTrailing) {
+                        Image(uiImage: img)
+                            .resizable()
+                            .scaledToFit()
+                            .overlay {
+                                // Overlay ligt 100% EXACT over de echte foto-grenzen (ook bij portrait foto's!)
+                                GeometryReader { geo in
+                                    let w = geo.size.width
+                                    let h = geo.size.height
 
-                                    // Verticale lijnen
-                                    ForEach(1..<cols, id: \.self) { c in
-                                        Rectangle()
-                                            .fill(Color.yellow.opacity(0.65))
-                                            .frame(width: 1.2, height: gridH)
-                                            .offset(x: insetX + gridW * CGFloat(c) / CGFloat(cols), y: insetY)
-                                    }
+                                    ZStack(alignment: .topLeading) {
+                                        // Als Vision alle 12 kaarten heeft gevonden én we niet handmatig overschrijven:
+                                        // toon strakke groene kaders rond elke individuele gedetecteerde kaart!
+                                        if !useManualCrop && detectedBoxes.count == rows * cols {
+                                            ForEach(detectedBoxes) { box in
+                                                Rectangle()
+                                                    .stroke(Color.green.opacity(0.95), lineWidth: 2)
+                                                    .frame(width: box.rect.width * w, height: box.rect.height * h)
+                                                    .offset(x: box.rect.origin.x * w, y: box.rect.origin.y * h)
+                                            }
+                                        } else {
+                                            // Versleepbaar 4×3 / 3×4 raster
+                                            let gx = cropLeft * w
+                                            let gy = cropTop * h
+                                            let gw = max(20, (cropRight - cropLeft) * w)
+                                            let gh = max(20, (cropBottom - cropTop) * h)
 
-                                    // Horizontale lijnen
-                                    ForEach(1..<rows, id: \.self) { r in
-                                        Rectangle()
-                                            .fill(Color.yellow.opacity(0.65))
-                                            .frame(width: gridW, height: 1.2)
-                                            .offset(x: insetX, y: insetY + gridH * CGFloat(r) / CGFloat(rows))
+                                            Rectangle()
+                                                .stroke(Color.yellow.opacity(0.95), lineWidth: 2)
+                                                .frame(width: gw, height: gh)
+                                                .offset(x: gx, y: gy)
+
+                                            ForEach(1..<cols, id: \.self) { c in
+                                                Rectangle()
+                                                    .fill(Color.yellow.opacity(0.7))
+                                                    .frame(width: 1.2, height: gh)
+                                                    .offset(x: gx + gw * CGFloat(c) / CGFloat(cols), y: gy)
+                                            }
+
+                                            ForEach(1..<rows, id: \.self) { r in
+                                                Rectangle()
+                                                    .fill(Color.yellow.opacity(0.7))
+                                                    .frame(width: gw, height: 1.2)
+                                                    .offset(x: gx, y: gy + gh * CGFloat(r) / CGFloat(rows))
+                                            }
+
+                                            // 4 versleepbare hoekbolletjes (sleep ze precies op de 4 hoeken van je kippenhok!)
+                                            cornerHandle(x: gx, y: gy) { loc in
+                                                cropLeft = min(cropRight - 0.20, max(0.0, loc.x / w))
+                                                cropTop = min(cropBottom - 0.20, max(0.0, loc.y / h))
+                                            }
+                                            cornerHandle(x: gx + gw, y: gy) { loc in
+                                                cropRight = max(cropLeft + 0.20, min(1.0, loc.x / w))
+                                                cropTop = min(cropBottom - 0.20, max(0.0, loc.y / h))
+                                            }
+                                            cornerHandle(x: gx, y: gy + gh) { loc in
+                                                cropLeft = min(cropRight - 0.20, max(0.0, loc.x / w))
+                                                cropBottom = max(cropTop + 0.20, min(1.0, loc.y / h))
+                                            }
+                                            cornerHandle(x: gx + gw, y: gy + gh) { loc in
+                                                cropRight = max(cropLeft + 0.20, min(1.0, loc.x / w))
+                                                cropBottom = max(cropTop + 0.20, min(1.0, loc.y / h))
+                                            }
+                                        }
                                     }
                                 }
                             }
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .onTapGesture {
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                showLargePhoto.toggle()
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                        HStack(spacing: 6) {
+                            Button(action: {
+                                withAnimation(.easeInOut(duration: 0.2)) { showLargePhoto.toggle() }
+                            }) {
+                                Image(systemName: showLargePhoto ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                                    .font(.caption.bold())
+                                    .foregroundColor(.white)
+                                    .padding(7)
+                                    .background(Color.black.opacity(0.6))
+                                    .clipShape(Circle())
+                            }
+                            Button(action: {
+                                referencePhoto = nil
+                                detectedBoxes = []
+                                aiStatusMessage = nil
+                            }) {
+                                Image(systemName: "xmark")
+                                    .font(.caption.bold())
+                                    .foregroundColor(.white)
+                                    .padding(7)
+                                    .background(Color.black.opacity(0.6))
+                                    .clipShape(Circle())
                             }
                         }
-
-                    HStack(spacing: 6) {
-                        Button(action: {
-                            withAnimation(.easeInOut(duration: 0.2)) { showLargePhoto.toggle() }
-                        }) {
-                            Image(systemName: showLargePhoto ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                                .font(.caption.bold())
-                                .foregroundColor(.white)
-                                .padding(7)
-                                .background(Color.black.opacity(0.6))
-                                .clipShape(Circle())
-                        }
-                        Button(action: {
-                            referencePhoto = nil
-                            aiStatusMessage = nil
-                        }) {
-                            Image(systemName: "xmark")
-                                .font(.caption.bold())
-                                .foregroundColor(.white)
-                                .padding(7)
-                                .background(Color.black.opacity(0.6))
-                                .clipShape(Circle())
-                        }
+                        .padding(8)
                     }
-                    .padding(8)
+                    .aspectRatio(imgAspect, contentMode: .fit)
+                    .frame(maxHeight: showLargePhoto ? 420 : 280)
+                    Spacer(minLength: 0)
                 }
 
-                // Randmarge schuifregelaar + Auto-scan Offline AI knop
+                // Knoppen: Auto-scan + Kader handmatig slepen toggle
                 VStack(spacing: 8) {
                     HStack(spacing: 8) {
-                        Text("Kader")
-                            .font(.caption2).fontWeight(.semibold).foregroundColor(.secondary)
-                        Slider(value: $cropInset, in: 0.0...0.22)
-                            .tint(.orange)
-                        Text("\(Int(cropInset * 100))%")
-                            .font(.caption2).foregroundColor(.secondary)
-                            .frame(width: 30, alignment: .trailing)
+                        Button(action: {
+                            runOfflineAIScan(image: img, preferDirectDetection: !useManualCrop)
+                        }) {
+                            HStack(spacing: 6) {
+                                if isScanningAI {
+                                    ProgressView().tint(.white).scaleEffect(0.8)
+                                } else {
+                                    Image(systemName: "sparkles")
+                                }
+                                Text(isScanningAI ? "Scannen..." : "Auto-scan Offline AI")
+                            }
+                            .font(.subheadline).fontWeight(.bold)
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(LinearGradient(colors: [.purple, .indigo], startPoint: .leading, endPoint: .trailing))
+                            .cornerRadius(12)
+                        }
+                        .disabled(isScanningAI)
+
+                        Button(action: {
+                            HapticManager.shared.light()
+                            useManualCrop.toggle()
+                        }) {
+                            HStack(spacing: 4) {
+                                Image(systemName: useManualCrop ? "viewfinder" : "crop")
+                                Text(useManualCrop ? "Auto" : "Kader")
+                            }
+                            .font(.caption).fontWeight(.bold)
+                            .foregroundColor(.purple)
+                            .padding(.horizontal, 12).padding(.vertical, 10)
+                            .background(Color.purple.opacity(0.14))
+                            .cornerRadius(12)
+                        }
                     }
 
-                    Button(action: { runOfflineAIScan(image: img) }) {
-                        HStack(spacing: 8) {
-                            if isScanningAI {
-                                ProgressView()
-                                    .tint(.white)
-                                    .scaleEffect(0.85)
-                            } else {
-                                Image(systemName: "sparkles")
-                            }
-                            Text(isScanningAI ? "Offline AI scant 12 kaarten..." : "Auto-scan met Offline AI")
-                        }
-                        .font(.subheadline).fontWeight(.bold)
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 11)
-                        .background(
-                            LinearGradient(
-                                colors: [Color.purple, Color.indigo],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .cornerRadius(12)
+                    if useManualCrop {
+                        Text("Sleep de 4 gele hoekbolletjes op de foto over de 4 hoeken van je kippenhok en tik op 'Auto-scan Offline AI'.")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .disabled(isScanningAI)
 
                     if let msg = aiStatusMessage {
                         Text(msg)
@@ -550,16 +603,14 @@ struct KippenHokScannerSheet: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
 
-                    HStack {
-                        Toggle(isOn: $learnFromThisPhoto) {
-                            Label("Leer mijn kaarten bij opslaan", systemImage: "brain.head.profile")
-                                .font(.caption)
-                        }
-                        .tint(.purple)
+                    Toggle(isOn: $learnFromThisPhoto) {
+                        Label("Leer mijn kaarten bij opslaan", systemImage: "brain.head.profile")
+                            .font(.caption)
                     }
+                    .tint(.purple)
                 }
             } else {
-                Text("Maak recht van boven een foto van je 12 kaarten en tik op 'Auto-scan met Offline AI' (100% privé & op je iPhone). Na 1–2 potjes herkent de AI jouw echte kaarten steeds beter!")
+                Text("Maak recht van boven een foto van je 12 kaarten: de Offline AI vindt automatisch alle 12 kaarten (ook staand/portrait!) en berekent direct je score!")
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -571,7 +622,7 @@ struct KippenHokScannerSheet: View {
                     .font(.caption2)
                     .foregroundColor(.purple)
                 Text(learnedCount == 0
-                     ? "Offline AI: basis kleurherkenning (leert automatisch van je eerste foto)"
+                     ? "Offline AI: Vision kaartdetectie + cijfer- & kleurherkenning"
                      : "Offline AI (Vision Neural Engine): \(learnedCount) kaartvoorbeelden geleerd")
                     .font(.caption2)
                     .foregroundColor(.secondary)
@@ -588,27 +639,58 @@ struct KippenHokScannerSheet: View {
         .padding(.horizontal)
     }
 
-    private func runOfflineAIScan(image: UIImage) {
+    private func cornerHandle(x: CGFloat, y: CGFloat, onDrag: @escaping (CGPoint) -> Void) -> some View {
+        Circle()
+            .fill(Color.yellow)
+            .frame(width: 22, height: 22)
+            .overlay(Circle().stroke(Color.black.opacity(0.7), lineWidth: 2))
+            .shadow(radius: 3)
+            .position(x: x, y: y)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        onDrag(value.location)
+                    }
+            )
+    }
+
+    private func handleNewPhoto(_ image: UIImage) {
+        referencePhoto = image
+        detectedBoxes = []
+        useManualCrop = false
+        aiStatusMessage = nil
+        runOfflineAIScan(image: image, preferDirectDetection: true)
+    }
+
+    private func runOfflineAIScan(image: UIImage, preferDirectDetection: Bool) {
         HapticManager.shared.medium()
         isScanningAI = true
         aiStatusMessage = nil
         let targetRows = rows
         let targetCols = cols
-        let inset = cropInset
+        let bounds = manualBoundingRect
         DispatchQueue.global(qos: .userInitiated).async {
-            let result = KippenOfflineAI.shared.predictGrid(
+            let result = KippenOfflineAI.shared.scanGrid(
                 image: image,
                 rows: targetRows,
                 cols: targetCols,
-                insetFraction: inset
+                manualBoundingRect: bounds,
+                preferDirectDetection: preferDirectDetection
             )
             DispatchQueue.main.async {
                 cells = result.cells
+                detectedBoxes = result.detectedBoxes
+                cropLeft = result.boundingRect.minX
+                cropRight = result.boundingRect.maxX
+                cropTop = result.boundingRect.minY
+                cropBottom = result.boundingRect.maxY
                 isScanningAI = false
                 HapticManager.shared.success()
-                aiStatusMessage = result.usedNeuralMemory
-                    ? "✨ 12 kaarten herkend met jouw geleerde Offline Vision AI! Tik eventuele foutjes bij."
-                    : "✨ 12 kaarten ingeschat met kleurherkenning. Corrigeer eventuele vakjes & sla op zodat de Offline AI jouw kaarten leert!"
+                if result.usedDirectCardRects {
+                    aiStatusMessage = "✨ Alle 12 kaarten automatisch gedetecteerd & herkend! Controleer en tik bij waar nodig."
+                } else {
+                    aiStatusMessage = "✨ 12 kaarten gescand binnen het gele kader. Klopt het kader niet? Tik op 'Kader' en sleep de 4 gele hoeken over je kaarten!"
+                }
             }
         }
     }
@@ -789,9 +871,17 @@ struct KippenHokScannerSheet: View {
                 let currentCells = cells
                 let r = rows
                 let c = cols
-                let inset = cropInset
+                let bounds = manualBoundingRect
+                let boxes = useManualCrop ? [] : detectedBoxes
                 DispatchQueue.global(qos: .utility).async {
-                    KippenOfflineAI.shared.learnFromGrid(image: img, cells: currentCells, rows: r, cols: c, insetFraction: inset)
+                    KippenOfflineAI.shared.learnFromGrid(
+                        image: img,
+                        cells: currentCells,
+                        rows: r,
+                        cols: c,
+                        manualBoundingRect: bounds,
+                        detectedBoxes: boxes
+                    )
                 }
             }
             HapticManager.shared.success()
