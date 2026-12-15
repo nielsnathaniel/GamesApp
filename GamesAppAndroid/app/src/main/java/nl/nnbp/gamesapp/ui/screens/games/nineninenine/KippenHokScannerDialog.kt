@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,8 +21,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -30,8 +34,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import nl.nnbp.gamesapp.ui.theme.AccentOrange
 import nl.nnbp.gamesapp.ui.theme.PrimaryBlue
+import nl.nnbp.gamesapp.ui.theme.RoyalPurple
 import nl.nnbp.gamesapp.ui.theme.SuccessGreen
 
 internal enum class KippenCardCell(
@@ -241,14 +249,25 @@ internal fun KippenHokScannerDialog(
     onApplyScore: (KippenHokBreakdown) -> Unit
 ) {
     val context = LocalContext.current
+    val offlineAI = remember { KippenOfflineAI.getInstance(context) }
+    val coroutineScope = rememberCoroutineScope()
     var isLandscapeGrid by remember { mutableStateOf(true) } // 4x3 vs 3x4
     val cells = remember { mutableStateListOf<KippenCardCell>().apply { repeat(12) { add(KippenCardCell.EMPTY) } } }
     var selectedStamp by remember { mutableStateOf(KippenCardCell.HEN) }
     var referenceBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var expandedPhoto by remember { mutableStateOf(false) }
+    var cropInset by remember { mutableFloatStateOf(0.04f) }
+    var isScanningAI by remember { mutableStateOf(false) }
+    var aiStatusMessage by remember { mutableStateOf<String?>(null) }
+    var learnFromThisPhoto by remember { mutableStateOf(true) }
+    var learnedCount by remember { mutableIntStateOf(offlineAI.learnedSampleCount) }
+    var showResetAIDialog by remember { mutableStateOf(false) }
 
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
-        if (bmp != null) referenceBitmap = bmp
+        if (bmp != null) {
+            referenceBitmap = bmp
+            aiStatusMessage = null
+        }
     }
 
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -259,6 +278,7 @@ internal fun KippenHokScannerDialog(
                 }
             }.getOrNull()?.let { bmp ->
                 referenceBitmap = bmp
+                aiStatusMessage = null
             }
         }
     }
@@ -328,18 +348,42 @@ internal fun KippenHokScannerDialog(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(if (expandedPhoto) 250.dp else 150.dp)
+                                        .height(if (expandedPhoto) 280.dp else 190.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .clickable { expandedPhoto = !expandedPhoto }
                                 ) {
                                     Image(
                                         bitmap = bmp.asImageBitmap(),
                                         contentDescription = "Foto van kippenhok",
-                                        contentScale = ContentScale.Crop,
+                                        contentScale = ContentScale.FillBounds,
                                         modifier = Modifier.fillMaxSize()
                                     )
+                                    // 4x3 / 3x4 uitlijn-kader over de foto
+                                    Canvas(modifier = Modifier.fillMaxSize()) {
+                                        val ix = size.width * cropInset
+                                        val iy = size.height * cropInset
+                                        val gw = (size.width - ix * 2).coerceAtLeast(1f)
+                                        val gh = (size.height - iy * 2).coerceAtLeast(1f)
+                                        drawRect(
+                                            color = Color(0xFFFFD54F),
+                                            topLeft = Offset(ix, iy),
+                                            size = Size(gw, gh),
+                                            style = Stroke(width = 4f)
+                                        )
+                                        for (c in 1 until cols) {
+                                            val x = ix + gw * c / cols
+                                            drawLine(Color(0xBBFFD54F), Offset(x, iy), Offset(x, iy + gh), strokeWidth = 2.5f)
+                                        }
+                                        for (r in 1 until rows) {
+                                            val y = iy + gh * r / rows
+                                            drawLine(Color(0xBBFFD54F), Offset(ix, y), Offset(ix + gw, y), strokeWidth = 2.5f)
+                                        }
+                                    }
                                     IconButton(
-                                        onClick = { referenceBitmap = null },
+                                        onClick = {
+                                            referenceBitmap = null
+                                            aiStatusMessage = null
+                                        },
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
                                             .padding(6.dp)
@@ -350,12 +394,90 @@ internal fun KippenHokScannerDialog(
                                         Icon(Icons.Default.Close, contentDescription = "Verwijder foto", tint = Color.White, modifier = Modifier.size(16.dp))
                                     }
                                 }
+
+                                // Kader schuifregelaar
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Kader", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                                    Slider(
+                                        value = cropInset,
+                                        onValueChange = { cropInset = it },
+                                        valueRange = 0f..0.22f,
+                                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                                    )
+                                    Text("${(cropInset * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                                }
+
+                                // Auto-scan Offline AI knop
+                                Button(
+                                    onClick = {
+                                        isScanningAI = true
+                                        aiStatusMessage = null
+                                        coroutineScope.launch {
+                                            val (predicted, usedMemory) = withContext(Dispatchers.Default) {
+                                                offlineAI.predictGrid(bmp, rows, cols, cropInset)
+                                            }
+                                            for (i in predicted.indices) {
+                                                if (i < cells.size) cells[i] = predicted[i]
+                                            }
+                                            isScanningAI = false
+                                            aiStatusMessage = if (usedMemory) {
+                                                "✨ 12 kaarten herkend met jouw geleerde Offline AI! Tik eventuele foutjes bij."
+                                            } else {
+                                                "✨ 12 kaarten ingeschat met kleurherkenning. Corrigeer eventuele vakjes & sla op zodat de Offline AI jouw kaarten leert!"
+                                            }
+                                        }
+                                    },
+                                    enabled = !isScanningAI,
+                                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = RoyalPurple)
+                                ) {
+                                    if (isScanningAI) {
+                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Offline AI scant 12 kaarten...", fontWeight = FontWeight.Bold)
+                                    } else {
+                                        Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Auto-scan met Offline AI", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+
+                                aiStatusMessage?.let { msg ->
+                                    Text(msg, style = MaterialTheme.typography.bodySmall, color = RoyalPurple)
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("🧠 Leer mijn kaarten bij opslaan", style = MaterialTheme.typography.bodySmall)
+                                    Switch(checked = learnFromThisPhoto, onCheckedChange = { learnFromThisPhoto = it })
+                                }
                             } else {
                                 Text(
-                                    text = "Maak een foto van het kippenhok op tafel (100% privé & offline) en tik hieronder snel de 12 kaarten aan — de app berekent direct de exacte score!",
+                                    text = "Maak recht van boven een foto van je 12 kaarten en tik op 'Auto-scan met Offline AI' (100% privé & op je toestel). Na 1–2 potjes herkent de AI jouw kaarten steeds beter!",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                                 )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = if (learnedCount == 0) "Offline AI: kleurherkenning (leert automatisch)" else "Offline AI: $learnedCount kaartvoorbeelden geleerd",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.Gray
+                                )
+                                if (learnedCount > 0) {
+                                    TextButton(onClick = { showResetAIDialog = true }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                                        Text("Reset", color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                                    }
+                                }
                             }
                         }
                     }
@@ -520,10 +642,17 @@ internal fun KippenHokScannerDialog(
                     }
                 }
 
-                // 5. Overnemen knop
+                // 5. Overnemen knop (leert ook direct van de foto als vinkje aan staat!)
                 item {
                     Button(
                         onClick = {
+                            val bmp = referenceBitmap
+                            if (bmp != null && learnFromThisPhoto && filledCount > 0) {
+                                val snapshot = cells.toList()
+                                coroutineScope.launch(Dispatchers.Default) {
+                                    offlineAI.learnFromGrid(bmp, snapshot, rows, cols, cropInset)
+                                }
+                            }
                             onApplyScore(evaluation.breakdown)
                             onDismiss()
                         },
@@ -538,6 +667,25 @@ internal fun KippenHokScannerDialog(
                 }
             }
         }
+    }
+
+    if (showResetAIDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetAIDialog = false },
+            title = { Text("Offline AI-geheugen wissen?", fontWeight = FontWeight.Bold) },
+            text = { Text("Alle lokaal geleerde kaartvoorbeelden worden gewist. De basis kleurherkenning blijft werken.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    offlineAI.resetLearnedData()
+                    learnedCount = 0
+                    aiStatusMessage = "AI-geheugen gewist."
+                    showResetAIDialog = false
+                }) { Text("Wissen", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetAIDialog = false }) { Text("Annuleer") }
+            }
+        )
     }
 }
 

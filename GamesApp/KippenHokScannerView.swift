@@ -320,6 +320,12 @@ struct KippenHokScannerSheet: View {
     @State private var showCamera: Bool = false
     @State private var photoPickerItem: PhotosPickerItem? = nil
     @State private var showLargePhoto: Bool = false
+    @State private var cropInset: CGFloat = 0.04
+    @State private var isScanningAI: Bool = false
+    @State private var aiStatusMessage: String? = nil
+    @State private var learnFromThisPhoto: Bool = true
+    @State private var learnedCount: Int = KippenOfflineAI.shared.learnedSampleCount
+    @State private var showResetAIAlert: Bool = false
 
     private var rows: Int { isLandscapeGrid ? 3 : 4 }
     private var cols: Int { isLandscapeGrid ? 4 : 3 }
@@ -365,6 +371,7 @@ struct KippenHokScannerSheet: View {
             .sheet(isPresented: $showCamera) {
                 KippenCameraPicker { image in
                     referencePhoto = image
+                    aiStatusMessage = nil
                 }
             }
             .onChange(of: photoPickerItem) { _, newItem in
@@ -374,9 +381,20 @@ struct KippenHokScannerSheet: View {
                        let img = UIImage(data: data) {
                         await MainActor.run {
                             referencePhoto = img
+                            aiStatusMessage = nil
                         }
                     }
                 }
+            }
+            .alert("Offline AI-geheugen wissen?", isPresented: $showResetAIAlert) {
+                Button("Wissen", role: .destructive) {
+                    KippenOfflineAI.shared.resetLearnedData()
+                    learnedCount = 0
+                    aiStatusMessage = "AI-geheugen gewist."
+                }
+                Button("Annuleer", role: .cancel) {}
+            } message: {
+                Text("Alle lokaal geleerde kaartvoorbeelden worden gewist. De basis kleurherkenning blijft werken.")
             }
         }
     }
@@ -419,11 +437,42 @@ struct KippenHokScannerSheet: View {
                 ZStack(alignment: .topTrailing) {
                     Image(uiImage: img)
                         .resizable()
-                        .scaledToFill()
+                        .scaledToFit()
                         .frame(maxWidth: .infinity)
-                        .frame(height: showLargePhoto ? 260 : 155)
-                        .clipped()
-                        .cornerRadius(14)
+                        .frame(maxHeight: showLargePhoto ? 320 : 210)
+                        .overlay {
+                            // 4x3 / 3x4 uitlijn-raster over de foto zodat je exact ziet wat de Offline AI uitsnijdt
+                            GeometryReader { geo in
+                                let insetX = geo.size.width * cropInset
+                                let insetY = geo.size.height * cropInset
+                                let gridW = max(1, geo.size.width - insetX * 2)
+                                let gridH = max(1, geo.size.height - insetY * 2)
+                                ZStack(alignment: .topLeading) {
+                                    // Buitenkader
+                                    Rectangle()
+                                        .stroke(Color.yellow.opacity(0.9), lineWidth: 2)
+                                        .frame(width: gridW, height: gridH)
+                                        .offset(x: insetX, y: insetY)
+
+                                    // Verticale lijnen
+                                    ForEach(1..<cols, id: \.self) { c in
+                                        Rectangle()
+                                            .fill(Color.yellow.opacity(0.65))
+                                            .frame(width: 1.2, height: gridH)
+                                            .offset(x: insetX + gridW * CGFloat(c) / CGFloat(cols), y: insetY)
+                                    }
+
+                                    // Horizontale lijnen
+                                    ForEach(1..<rows, id: \.self) { r in
+                                        Rectangle()
+                                            .fill(Color.yellow.opacity(0.65))
+                                            .frame(width: gridW, height: 1.2)
+                                            .offset(x: insetX, y: insetY + gridH * CGFloat(r) / CGFloat(rows))
+                                    }
+                                }
+                            }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .onTapGesture {
                             withAnimation(.easeInOut(duration: 0.2)) {
                                 showLargePhoto.toggle()
@@ -441,7 +490,10 @@ struct KippenHokScannerSheet: View {
                                 .background(Color.black.opacity(0.6))
                                 .clipShape(Circle())
                         }
-                        Button(action: { referencePhoto = nil }) {
+                        Button(action: {
+                            referencePhoto = nil
+                            aiStatusMessage = nil
+                        }) {
                             Image(systemName: "xmark")
                                 .font(.caption.bold())
                                 .foregroundColor(.white)
@@ -452,17 +504,113 @@ struct KippenHokScannerSheet: View {
                     }
                     .padding(8)
                 }
+
+                // Randmarge schuifregelaar + Auto-scan Offline AI knop
+                VStack(spacing: 8) {
+                    HStack(spacing: 8) {
+                        Text("Kader")
+                            .font(.caption2).fontWeight(.semibold).foregroundColor(.secondary)
+                        Slider(value: $cropInset, in: 0.0...0.22)
+                            .tint(.orange)
+                        Text("\(Int(cropInset * 100))%")
+                            .font(.caption2).foregroundColor(.secondary)
+                            .frame(width: 30, alignment: .trailing)
+                    }
+
+                    Button(action: { runOfflineAIScan(image: img) }) {
+                        HStack(spacing: 8) {
+                            if isScanningAI {
+                                ProgressView()
+                                    .tint(.white)
+                                    .scaleEffect(0.85)
+                            } else {
+                                Image(systemName: "sparkles")
+                            }
+                            Text(isScanningAI ? "Offline AI scant 12 kaarten..." : "Auto-scan met Offline AI")
+                        }
+                        .font(.subheadline).fontWeight(.bold)
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 11)
+                        .background(
+                            LinearGradient(
+                                colors: [Color.purple, Color.indigo],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .cornerRadius(12)
+                    }
+                    .disabled(isScanningAI)
+
+                    if let msg = aiStatusMessage {
+                        Text(msg)
+                            .font(.caption2)
+                            .foregroundColor(.purple)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
+                    HStack {
+                        Toggle(isOn: $learnFromThisPhoto) {
+                            Label("Leer mijn kaarten bij opslaan", systemImage: "brain.head.profile")
+                                .font(.caption)
+                        }
+                        .tint(.purple)
+                    }
+                }
             } else {
-                Text("Tip: maak een foto van het kippenhok op tafel (100% privé & offline) en tik hieronder snel de 12 kaarten aan — de app berekent direct de exacte score!")
+                Text("Maak recht van boven een foto van je 12 kaarten en tik op 'Auto-scan met Offline AI' (100% privé & op je iPhone). Na 1–2 potjes herkent de AI jouw echte kaarten steeds beter!")
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            // Offline AI statusbalk
+            HStack {
+                Image(systemName: "cpu")
+                    .font(.caption2)
+                    .foregroundColor(.purple)
+                Text(learnedCount == 0
+                     ? "Offline AI: basis kleurherkenning (leert automatisch van je eerste foto)"
+                     : "Offline AI (Vision Neural Engine): \(learnedCount) kaartvoorbeelden geleerd")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                Spacer()
+                if learnedCount > 0 {
+                    Button("Reset") { showResetAIAlert = true }
+                        .font(.caption2).fontWeight(.semibold).foregroundColor(.red)
+                }
             }
         }
         .padding(12)
         .background(Color(UIColor.secondarySystemGroupedBackground))
         .cornerRadius(14)
         .padding(.horizontal)
+    }
+
+    private func runOfflineAIScan(image: UIImage) {
+        HapticManager.shared.medium()
+        isScanningAI = true
+        aiStatusMessage = nil
+        let targetRows = rows
+        let targetCols = cols
+        let inset = cropInset
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = KippenOfflineAI.shared.predictGrid(
+                image: image,
+                rows: targetRows,
+                cols: targetCols,
+                insetFraction: inset
+            )
+            DispatchQueue.main.async {
+                cells = result.cells
+                isScanningAI = false
+                HapticManager.shared.success()
+                aiStatusMessage = result.usedNeuralMemory
+                    ? "✨ 12 kaarten herkend met jouw geleerde Offline Vision AI! Tik eventuele foutjes bij."
+                    : "✨ 12 kaarten ingeschat met kleurherkenning. Corrigeer eventuele vakjes & sla op zodat de Offline AI jouw kaarten leert!"
+            }
+        }
     }
 
     // 2. Stempel-palet om vakjes razendsnel te vullen
@@ -633,10 +781,19 @@ struct KippenHokScannerSheet: View {
         .padding(.horizontal)
     }
 
-    // 5. Overnemen knop
+    // 5. Overnemen knop (leert ook direct van de gecontroleerde foto als vinkje aan staat!)
     private var applyButton: some View {
         let s = evaluation.hokScore
         return Button(action: {
+            if let img = referencePhoto, learnFromThisPhoto, filledCount > 0 {
+                let currentCells = cells
+                let r = rows
+                let c = cols
+                let inset = cropInset
+                DispatchQueue.global(qos: .utility).async {
+                    KippenOfflineAI.shared.learnFromGrid(image: img, cells: currentCells, rows: r, cols: c, insetFraction: inset)
+                }
+            }
             HapticManager.shared.success()
             onApplyScore(s)
             dismiss()
