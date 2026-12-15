@@ -537,68 +537,42 @@ struct LiveScoreboardDisplayView: View {
     let onClose: () -> Void
 
     @State private var pulse: Bool = false
+    @State private var forcedLandscape: Bool = false
+
+    private func setOrientation(landscape: Bool) {
+        forcedLandscape = landscape
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
+        let mask: UIInterfaceOrientationMask = landscape ? .landscapeRight : .portrait
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { _ in }
+    }
 
     var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: [Color(red: 0.06, green: 0.08, blue: 0.14), Color(red: 0.10, green: 0.13, blue: 0.22)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+        GeometryReader { geo in
+            let isLandscape = geo.size.width > geo.size.height
 
-            VStack(spacing: 14) {
-                topStatusBar
+            ZStack {
+                LinearGradient(
+                    colors: [Color(red: 0.06, green: 0.08, blue: 0.14), Color(red: 0.10, green: 0.13, blue: 0.22)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .ignoresSafeArea()
 
-                if let payload = liveManager.remotePayload {
-                    ScrollView {
-                        VStack(spacing: 16) {
-                            gameHeaderCard(payload)
+                VStack(spacing: isLandscape ? 8 : 14) {
+                    topStatusBar(isLandscape: isLandscape)
 
-                            if payload.isGameFinished, let winner = payload.winnerName, !winner.isEmpty {
-                                winnerBanner(winner)
-                            }
-
-                            if !payload.players.isEmpty {
-                                dealerStarterCards(payload)
-                                liveRankingBoard(payload)
-                            } else {
-                                waitingForPlayersBox
-                            }
+                    if let payload = liveManager.remotePayload {
+                        if isLandscape {
+                            landscapeContent(payload: payload, totalWidth: geo.size.width)
+                        } else {
+                            portraitContent(payload: payload)
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 24)
-                    }
-                } else {
-                    Spacer()
-                    if liveManager.isConnectingViewer {
-                        ProgressView()
-                            .tint(.white)
-                            .scaleEffect(1.4)
-                        Text("Verbinden met live scorebord...")
-                            .foregroundColor(.white.opacity(0.8))
-                            .padding(.top, 12)
                     } else {
-                        Image(systemName: "wifi.exclamationmark")
-                            .font(.system(size: 48))
-                            .foregroundColor(.orange)
-                        Text(liveManager.viewerError ?? "Wachten op uitzending van telefoon 1...")
-                            .font(.headline)
-                            .foregroundColor(.white)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 28)
-                            .padding(.top, 8)
-
-                        Button("Opnieuw proberen") {
-                            liveManager.fetchViewerPayloadOnce()
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .padding(.top, 12)
+                        disconnectedOrLoadingView
                     }
-                    Spacer()
                 }
+                .padding(.top, isLandscape ? 6 : 8)
             }
-            .padding(.top, 8)
         }
         .preferredColorScheme(.dark)
         .onAppear {
@@ -607,10 +581,102 @@ struct LiveScoreboardDisplayView: View {
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
+            if forcedLandscape {
+                setOrientation(landscape: false)
+            }
         }
     }
 
-    private var topStatusBar: some View {
+    private func portraitContent(payload: LiveScoreboardPayload) -> some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                gameHeaderCard(payload, compact: false)
+
+                if payload.isGameFinished, let winner = payload.winnerName, !winner.isEmpty {
+                    winnerBanner(winner)
+                }
+
+                if !payload.players.isEmpty {
+                    dealerStarterCards(payload, stacked: false)
+                    liveRankingBoard(payload)
+                } else {
+                    waitingForPlayersBox
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+        }
+    }
+
+    private func landscapeContent(payload: LiveScoreboardPayload, totalWidth: CGFloat) -> some View {
+        let leftWidth = max(250, min(360, totalWidth * 0.40))
+
+        return HStack(alignment: .top, spacing: 16) {
+            // Linkerpaneel: Spelnaam, Ronde, Winnaar & Deler/Starter
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 12) {
+                    gameHeaderCard(payload, compact: true)
+
+                    if payload.isGameFinished, let winner = payload.winnerName, !winner.isEmpty {
+                        winnerBanner(winner)
+                    }
+
+                    if !payload.players.isEmpty {
+                        dealerStarterCards(payload, stacked: true)
+                    } else {
+                        waitingForPlayersBox
+                    }
+                }
+                .padding(.bottom, 12)
+            }
+            .frame(width: leftWidth)
+
+            // Rechterpaneel: Groot Live Scorebord
+            if !payload.players.isEmpty {
+                ScrollView {
+                    liveRankingBoard(payload)
+                        .padding(.bottom, 16)
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                Spacer()
+            }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private var disconnectedOrLoadingView: some View {
+        VStack {
+            Spacer()
+            if liveManager.isConnectingViewer {
+                ProgressView()
+                    .tint(.white)
+                    .scaleEffect(1.4)
+                Text("Verbinden met live scorebord...")
+                    .foregroundColor(.white.opacity(0.8))
+                    .padding(.top, 12)
+            } else {
+                Image(systemName: "wifi.exclamationmark")
+                    .font(.system(size: 48))
+                    .foregroundColor(.orange)
+                Text(liveManager.viewerError ?? "Wachten op uitzending van telefoon 1...")
+                    .font(.headline)
+                    .foregroundColor(.white)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 28)
+                    .padding(.top, 8)
+
+                Button("Opnieuw proberen") {
+                    liveManager.fetchViewerPayloadOnce()
+                }
+                .buttonStyle(.borderedProminent)
+                .padding(.top, 12)
+            }
+            Spacer()
+        }
+    }
+
+    private func topStatusBar(isLandscape: Bool) -> some View {
         HStack {
             HStack(spacing: 6) {
                 Circle()
@@ -632,6 +698,23 @@ struct LiveScoreboardDisplayView: View {
 
             Spacer()
 
+            Button(action: {
+                HapticManager.shared.light()
+                setOrientation(landscape: !isLandscape)
+            }) {
+                HStack(spacing: 5) {
+                    Image(systemName: isLandscape ? "iphone" : "iphone.landscape")
+                        .font(.caption.bold())
+                    Text(isLandscape ? "Staand" : "Liggend")
+                        .font(.caption.bold())
+                }
+                .foregroundColor(.white)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(Color.blue.opacity(0.35))
+                .clipShape(Capsule())
+            }
+
             Button(action: { liveManager.fetchViewerPayloadOnce() }) {
                 Image(systemName: "arrow.clockwise")
                     .font(.subheadline.bold())
@@ -642,6 +725,9 @@ struct LiveScoreboardDisplayView: View {
             }
 
             Button(action: {
+                if forcedLandscape {
+                    setOrientation(landscape: false)
+                }
                 liveManager.stopViewing(clearCode: false)
                 onClose()
             }) {
@@ -656,12 +742,14 @@ struct LiveScoreboardDisplayView: View {
         .padding(.horizontal, 16)
     }
 
-    private func gameHeaderCard(_ payload: LiveScoreboardPayload) -> some View {
+    private func gameHeaderCard(_ payload: LiveScoreboardPayload, compact: Bool = false) -> some View {
         VStack(spacing: 4) {
             Text(payload.gameName)
-                .font(.system(size: 30, weight: .black, design: .rounded))
+                .font(.system(size: compact ? 24 : 30, weight: .black, design: .rounded))
                 .foregroundColor(.white)
                 .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
 
             HStack(spacing: 8) {
                 Text("Ronde \(payload.currentRound)")
@@ -672,16 +760,24 @@ struct LiveScoreboardDisplayView: View {
                     .foregroundColor(.white)
                     .clipShape(Capsule())
 
-                if !payload.summary.isEmpty {
+                if !payload.summary.isEmpty && !compact {
                     Text(payload.summary)
                         .font(.caption)
                         .foregroundColor(.white.opacity(0.75))
                         .lineLimit(1)
                 }
             }
+
+            if compact && !payload.summary.isEmpty {
+                Text(payload.summary)
+                    .font(.caption)
+                    .foregroundColor(.white.opacity(0.75))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+            }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
+        .padding(.vertical, compact ? 4 : 10)
     }
 
     private func winnerBanner(_ winner: String) -> some View {
@@ -710,52 +806,99 @@ struct LiveScoreboardDisplayView: View {
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.yellow.opacity(0.6), lineWidth: 1.5))
     }
 
-    private func dealerStarterCards(_ payload: LiveScoreboardPayload) -> some View {
+    private func dealerStarterCards(_ payload: LiveScoreboardPayload, stacked: Bool = false) -> some View {
         VStack(spacing: 8) {
-            HStack(spacing: 12) {
-                // Wie moet delen
-                VStack(spacing: 6) {
-                    Text("🃏 MOET DELEN")
-                        .font(.system(size: 11, weight: .black))
-                        .foregroundColor(.orange)
-
+            if stacked {
+                // In Landscape: twee ruime horizontale kaarten onder elkaar in het linkerpaneel
+                HStack(spacing: 12) {
                     if let dealer = payload.safeDealerName {
-                        PlayerAvatarView(name: dealer, size: 42)
-                        Text(dealer)
-                            .font(.title3.bold())
-                            .foregroundColor(.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
+                        PlayerAvatarView(name: dealer, size: 38)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("🃏 MOET DELEN")
+                                .font(.system(size: 10, weight: .black))
+                                .foregroundColor(.orange)
+                            Text(dealer)
+                                .font(.title3.bold())
+                                .foregroundColor(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                        }
                     }
+                    Spacer()
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .padding(.horizontal, 10)
+                .padding(.vertical, 10)
+                .padding(.horizontal, 12)
                 .background(Color.orange.opacity(0.18))
-                .cornerRadius(18)
-                .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.orange.opacity(0.55), lineWidth: 1.5))
+                .cornerRadius(16)
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.orange.opacity(0.55), lineWidth: 1.5))
 
-                // Wie begint
-                VStack(spacing: 6) {
-                    Text("🎯 BEGINT")
-                        .font(.system(size: 11, weight: .black))
-                        .foregroundColor(.green)
-
+                HStack(spacing: 12) {
                     if let starter = payload.safeStarterName {
-                        PlayerAvatarView(name: starter, size: 42)
-                        Text(starter)
-                            .font(.title3.bold())
-                            .foregroundColor(.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
+                        PlayerAvatarView(name: starter, size: 38)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("🎯 BEGINT")
+                                .font(.system(size: 10, weight: .black))
+                                .foregroundColor(.green)
+                            Text(starter)
+                                .font(.title3.bold())
+                                .foregroundColor(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                        }
                     }
+                    Spacer()
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .padding(.horizontal, 10)
+                .padding(.vertical, 10)
+                .padding(.horizontal, 12)
                 .background(Color.green.opacity(0.18))
-                .cornerRadius(18)
-                .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.green.opacity(0.55), lineWidth: 1.5))
+                .cornerRadius(16)
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.green.opacity(0.55), lineWidth: 1.5))
+            } else {
+                HStack(spacing: 12) {
+                    // Wie moet delen
+                    VStack(spacing: 6) {
+                        Text("🃏 MOET DELEN")
+                            .font(.system(size: 11, weight: .black))
+                            .foregroundColor(.orange)
+
+                        if let dealer = payload.safeDealerName {
+                            PlayerAvatarView(name: dealer, size: 42)
+                            Text(dealer)
+                                .font(.title3.bold())
+                                .foregroundColor(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .padding(.horizontal, 10)
+                    .background(Color.orange.opacity(0.18))
+                    .cornerRadius(18)
+                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.orange.opacity(0.55), lineWidth: 1.5))
+
+                    // Wie begint
+                    VStack(spacing: 6) {
+                        Text("🎯 BEGINT")
+                            .font(.system(size: 11, weight: .black))
+                            .foregroundColor(.green)
+
+                        if let starter = payload.safeStarterName {
+                            PlayerAvatarView(name: starter, size: 42)
+                            Text(starter)
+                                .font(.title3.bold())
+                                .foregroundColor(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .padding(.horizontal, 10)
+                    .background(Color.green.opacity(0.18))
+                    .cornerRadius(18)
+                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.green.opacity(0.55), lineWidth: 1.5))
+                }
             }
 
             if let nextPlayer = payload.safeNextAfterStarterName {

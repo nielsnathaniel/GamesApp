@@ -1,9 +1,13 @@
 package nl.nnbp.gamesapp.ui.components
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
@@ -562,14 +567,24 @@ fun LiveScoreboardHubDialog(
     }
 }
 
-// MARK: - Volledig 2e Scherm Live Scorebord (Blijft Wakker op Tafel!)
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+// MARK: - Volledig 2e Scherm Live Scorebord (Blijft Wakker op Tafel + Landscape Modus!)
 
 @Composable
 fun LiveScoreboardDisplayDialog(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
     val view = LocalView.current
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
     val liveManager = remember { LiveScoreboardManager.getInstance(context) }
 
     val remotePayload by liveManager.remotePayload.collectAsState()
@@ -577,17 +592,21 @@ fun LiveScoreboardDisplayDialog(
     val viewerError by liveManager.viewerError.collectAsState()
     val roomCode by liveManager.viewerRoomCode.collectAsState()
 
-    // Houd scherm wakker zolang het live scorebord open staat
-    DisposableEffect(view) {
-        val prev = view.keepScreenOn
+    // Houd scherm wakker & sta automatisch kantelen naar landscape toe zolang het live scorebord open staat
+    DisposableEffect(view, activity) {
+        val prevKeepOn = view.keepScreenOn
+        val prevOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         view.keepScreenOn = true
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR
         onDispose {
-            view.keepScreenOn = prev
+            view.keepScreenOn = prevKeepOn
+            activity?.requestedOrientation = prevOrientation
         }
     }
 
     Dialog(
         onDismissRequest = {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             liveManager.stopViewing(clearCode = false)
             onClose()
         },
@@ -606,7 +625,8 @@ fun LiveScoreboardDisplayDialog(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = if (isLandscape) 6.dp else 10.dp)
             ) {
                 // Bovenbalk
                 Row(
@@ -638,7 +658,42 @@ fun LiveScoreboardDisplayDialog(
                         )
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Draai-knop (werkt ook als Android auto-rotate uit staat)
+                        Surface(
+                            onClick = {
+                                activity?.requestedOrientation = if (isLandscape) {
+                                    ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                                } else {
+                                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                                }
+                            },
+                            color = PrimaryBlue.copy(alpha = 0.35f),
+                            shape = CircleShape
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ScreenRotation,
+                                    contentDescription = "Draai scherm",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = if (isLandscape) "Staand" else "Liggend",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
                         IconButton(
                             onClick = { liveManager.refreshViewerNow() },
                             modifier = Modifier
@@ -650,6 +705,7 @@ fun LiveScoreboardDisplayDialog(
                         }
                         IconButton(
                             onClick = {
+                                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                                 liveManager.stopViewing(clearCode = false)
                                 onClose()
                             },
@@ -663,165 +719,71 @@ fun LiveScoreboardDisplayDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(if (isLandscape) 8.dp else 12.dp))
 
                 val payload = remotePayload
                 if (payload != null) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        // Spelnaam & Ronde
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                    if (isLandscape) {
+                        // LANDSCAPE TV-MODUS: 2 kolommen (Links: Spel, Deler & Begint | Rechts: Live Stand)
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            Text(
-                                text = payload.gameName,
-                                fontSize = 28.sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color.White,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            Column(
+                                modifier = Modifier
+                                    .weight(0.42f)
+                                    .fillMaxHeight()
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Surface(
-                                    color = PrimaryBlue.copy(alpha = 0.35f),
-                                    shape = CircleShape
-                                ) {
-                                    Text(
-                                        "Ronde ${payload.currentRound}",
-                                        color = Color.White,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                                    )
+                                LiveGameTitleBlock(payload = payload, compact = true)
+
+                                if (payload.isGameFinished && !payload.winnerName.isNullOrBlank()) {
+                                    LiveWinnerBanner(winnerName = payload.winnerName)
                                 }
-                                if (payload.summary.isNotBlank()) {
-                                    Text(
-                                        payload.summary,
-                                        color = Color.White.copy(alpha = 0.75f),
-                                        fontSize = 12.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+
+                                if (payload.players.isNotEmpty()) {
+                                    LiveDealerStarterBlock(payload = payload, stacked = true)
+                                } else {
+                                    LiveWaitingCard()
                                 }
                             }
-                        }
 
-                        // Winnaar banner
-                        if (payload.isGameFinished && !payload.winnerName.isNullOrBlank()) {
-                            Surface(
-                                color = Color(0xFFFFD600).copy(alpha = 0.22f),
-                                shape = RoundedCornerShape(18.dp),
-                                border = BorderStroke(1.5.dp, Color(0xFFFFD600).copy(alpha = 0.6f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Text("🏆", fontSize = 34.sp)
-                                    Column {
-                                        Text("SPEL AFGELOPEN", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color(0xFFFFD600))
-                                        Text("${payload.winnerName} wint!", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Color.White)
-                                    }
-                                }
-                            }
-                        }
-
-                        if (payload.players.isNotEmpty()) {
-                            // Hero kaarten: Wie deelt & Wie begint
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
+                            if (payload.players.isNotEmpty()) {
                                 Column(
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(AccentOrange.copy(alpha = 0.18f))
-                                        .border(1.5.dp, AccentOrange.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
-                                        .padding(14.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
+                                        .weight(0.58f)
+                                        .fillMaxHeight()
+                                        .verticalScroll(rememberScrollState())
                                 ) {
-                                    Text("🃏 MOET DELEN", fontSize = 11.sp, fontWeight = FontWeight.Black, color = AccentOrange)
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = payload.safeDealerName ?: "-",
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(Color(0xFF00E676).copy(alpha = 0.18f))
-                                        .border(1.5.dp, Color(0xFF00E676).copy(alpha = 0.55f), RoundedCornerShape(18.dp))
-                                        .padding(14.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text("🎯 BEGINT", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color(0xFF00E676))
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = payload.safeStarterName ?: "-",
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-
-                            payload.safeNextAfterStarterName?.let { nextName ->
-                                Text(
-                                    text = "${if (payload.turnDirectionClockwise) "↻" else "↺"} Daarna aan de beurt: $nextName",
-                                    color = Color.White.copy(alpha = 0.78f),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-
-                            // Live Stand Ranglijst
-                            LiveRankingListSection(payload)
-                        } else {
-                            Surface(
-                                color = Color.White.copy(alpha = 0.08f),
-                                shape = RoundedCornerShape(18.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(24.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text("⏳", fontSize = 36.sp)
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text("Gekoppeld met telefoon 1!", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                                    Text(
-                                        "Start een spel op telefoon 1 om hier live de stand, deler en startspeler te zien.",
-                                        color = Color.White.copy(alpha = 0.7f),
-                                        fontSize = 13.sp,
-                                        textAlign = TextAlign.Center
-                                    )
+                                    LiveRankingListSection(payload)
+                                    Spacer(modifier = Modifier.height(12.dp))
                                 }
                             }
                         }
+                    } else {
+                        // PORTRAIT MODUS
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            LiveGameTitleBlock(payload = payload, compact = false)
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                            if (payload.isGameFinished && !payload.winnerName.isNullOrBlank()) {
+                                LiveWinnerBanner(winnerName = payload.winnerName)
+                            }
+
+                            if (payload.players.isNotEmpty()) {
+                                LiveDealerStarterBlock(payload = payload, stacked = false)
+                                LiveRankingListSection(payload)
+                            } else {
+                                LiveWaitingCard()
+                            }
+
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
                     }
                 } else {
                     Column(
@@ -955,6 +917,221 @@ private fun LiveRankingListSection(payload: LiveScoreboardPayload) {
                     fontWeight = FontWeight.Black
                 )
             }
+        }
+    }
+}
+
+
+@Composable
+private fun LiveGameTitleBlock(payload: LiveScoreboardPayload, compact: Boolean) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = payload.gameName,
+            fontSize = if (compact) 22.sp else 28.sp,
+            fontWeight = FontWeight.Black,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Surface(
+                color = PrimaryBlue.copy(alpha = 0.35f),
+                shape = CircleShape
+            ) {
+                Text(
+                    "Ronde ${payload.currentRound}",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                )
+            }
+            if (!compact && payload.summary.isNotBlank()) {
+                Text(
+                    payload.summary,
+                    color = Color.White.copy(alpha = 0.75f),
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (compact && payload.summary.isNotBlank()) {
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                payload.summary,
+                color = Color.White.copy(alpha = 0.75f),
+                fontSize = 11.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun LiveWinnerBanner(winnerName: String) {
+    Surface(
+        color = Color(0xFFFFD600).copy(alpha = 0.22f),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.5.dp, Color(0xFFFFD600).copy(alpha = 0.6f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("🏆", fontSize = 30.sp)
+            Column {
+                Text("SPEL AFGELOPEN", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color(0xFFFFD600))
+                Text("$winnerName wint!", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Color.White)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveDealerStarterBlock(payload: LiveScoreboardPayload, stacked: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (stacked) {
+            // Landscape: onder elkaar in het linkerpaneel voor maximale leesbaarheid
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(AccentOrange.copy(alpha = 0.18f))
+                    .border(1.5.dp, AccentOrange.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text("🃏 MOET DELEN", fontSize = 10.sp, fontWeight = FontWeight.Black, color = AccentOrange)
+                    Text(
+                        text = payload.safeDealerName ?: "-",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFF00E676).copy(alpha = 0.18f))
+                    .border(1.5.dp, Color(0xFF00E676).copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text("🎯 BEGINT", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color(0xFF00E676))
+                    Text(
+                        text = payload.safeStarterName ?: "-",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(AccentOrange.copy(alpha = 0.18f))
+                        .border(1.5.dp, AccentOrange.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                        .padding(14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("🃏 MOET DELEN", fontSize = 11.sp, fontWeight = FontWeight.Black, color = AccentOrange)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = payload.safeDealerName ?: "-",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color(0xFF00E676).copy(alpha = 0.18f))
+                        .border(1.5.dp, Color(0xFF00E676).copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                        .padding(14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("🎯 BEGINT", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color(0xFF00E676))
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = payload.safeStarterName ?: "-",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        payload.safeNextAfterStarterName?.let { nextName ->
+            Text(
+                text = "${if (payload.turnDirectionClockwise) "↻" else "↺"} Daarna aan de beurt: $nextName",
+                color = Color.White.copy(alpha = 0.78f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun LiveWaitingCard() {
+    Surface(
+        color = Color.White.copy(alpha = 0.08f),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("⏳", fontSize = 32.sp)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("Gekoppeld met telefoon 1!", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(
+                "Start een spel op telefoon 1 om hier live de stand, deler en startspeler te zien.",
+                color = Color.White.copy(alpha = 0.7f),
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
