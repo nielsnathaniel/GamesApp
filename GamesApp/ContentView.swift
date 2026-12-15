@@ -87,7 +87,9 @@ struct ContentView: View {
         ("Carcassonne", "Carcassonne"),
         ("De Kwakzalvers van Kakelenburg", "Kwakzalvers"),
         ("De Zoektocht naar El Dorado", "ElDorado"),
-        ("Weerwolven van Wakkerdam", "Weerwolven")
+        ("Weerwolven van Wakkerdam", "Weerwolven"),
+        ("Kippen Schikken", "KippenSchikken"),
+        ("Flits", "Flits")
     ]
 
     let tools: [(name: String, asset: String, subtitle: String)] = [
@@ -679,6 +681,8 @@ struct ContentView: View {
         case "De Kwakzalvers van Kakelenburg": return "flask.fill"
         case "De Zoektocht naar El Dorado": return "map.fill"
         case "Weerwolven van Wakkerdam": return "moon.fill"
+        case "Kippen Schikken": return "bird.fill"
+        case "Flits": return "bolt.fill"
         case "Wie begint?": return "hand.tap.fill"
         default: return "gamecontroller.fill"
         }
@@ -723,6 +727,8 @@ struct ContentView: View {
         case "De Kwakzalvers van Kakelenburg": return .purple
         case "De Zoektocht naar El Dorado": return .yellow
         case "Weerwolven van Wakkerdam": return .red
+        case "Kippen Schikken": return .orange
+        case "Flits": return .purple
         case "Wie begint?": return .yellow
         default: return .green
         }
@@ -811,6 +817,10 @@ struct ContentView: View {
             NineNineNineBoardGameSetupView(kind: .elDorado)
         case "Weerwolven van Wakkerdam":
             NineNineNineBoardGameSetupView(kind: .weerwolven)
+        case "Kippen Schikken":
+            KippenSchikkenSetupView()
+        case "Flits":
+            FlitsSetupView()
         case "Wie begint?":
             StartspelerKiezerView()
         case "Tafelschikking":
@@ -980,6 +990,16 @@ struct ContentView: View {
             CarcassonneGameView(spelers: session.playerNames)
         case "De Kwakzalvers van Kakelenburg":
             KwakzalversGameView(spelers: session.playerNames)
+        case "Kippen Schikken":
+            KippenSchikkenGameView(
+                spelers: session.playerNames,
+                doelRondes: Int(session.stateData["doelRondes"] ?? "1") ?? 1
+            )
+        case "Flits":
+            FlitsGameView(
+                spelers: session.playerNames,
+                doelPunten: Int(session.stateData["doelPunten"] ?? "3") ?? 3
+            )
         default:
             destinationView(for: session.gameName)
         }

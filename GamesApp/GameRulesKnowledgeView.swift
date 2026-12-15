@@ -48,7 +48,7 @@ struct GameRulesKnowledgeView: View {
         "Alle", "Beverbende", "Balzakken", "Regenwormen", "Love Letter",
         "Ticket to Ride", "30 Seconds", "Cranium", "Qwixx", "Duizenden", "Pig Hole", "Jatten", "Keezen",
         "Bokken Schieten", "Saboteur", "Valse Motten", "Lama Cadabra", "Monopoly Deal", "5 Torens",
-        "Wizard", "Take 5!", "L.A.M.A.", "Clever", "Catan", "Wingspan", "Weerwolven"
+        "Wizard", "Take 5!", "L.A.M.A.", "Clever", "Catan", "Wingspan", "Weerwolven", "Kippen Schikken", "Flits"
     ]
 
     private let disputes: [RuleDisputeItem] = [
@@ -432,6 +432,20 @@ struct GameRulesKnowledgeView: View {
             verdict: "Ja, beide drankjes mogen",
             verdictType: .allowed,
             explanation: "De Heks heeft één levensdrankje en één doodsdrankje voor het hele spel. Ze mag er per nacht nul, één of allebei tegelijk inzetten — en ze mag het levensdrankje ook op zichzelf gebruiken."
+        ),
+        RuleDisputeItem(
+            game: "Flits",
+            question: "Mag je in Flits een lagere kaart spelen als de kleur van de ster klopt?",
+            verdict: "Ja, een ster in dezelfde kleur mag altijd!",
+            verdictType: .allowed,
+            explanation: "In Flits mag je óf een kaart met een hogere waarde spelen, óf een kaart met een ster in dezelfde kleur als de bovenste kaart op de aflegstapel — in dat geval mag de waarde ook lager zijn!"
+        ),
+        RuleDisputeItem(
+            game: "Kippen Schikken",
+            question: "Wie wint er bij Kippen Schikken aan het einde van het potje?",
+            verdict: "Hoogste totaalscore wint",
+            verdictType: .rule,
+            explanation: "Zodra het kippenhok gevuld is tel je alle pluspunten van goed geplaatste kuikens, kippen en hanen en trek je eventuele strafpunten (zoals verkeerd geplaatste kraaien) ervan af. De speler met de hoogste score wint!"
         )
     ]
 

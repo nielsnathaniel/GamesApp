@@ -42,6 +42,8 @@ import nl.nnbp.gamesapp.ui.screens.games.nineninenine.WizardScreen
 import nl.nnbp.gamesapp.ui.screens.games.nineninenine.NineNineNineCardGameScreen
 import nl.nnbp.gamesapp.ui.screens.games.nineninenine.NineNineNineDiceGameScreen
 import nl.nnbp.gamesapp.ui.screens.games.nineninenine.NineNineNineBoardGameScreen
+import nl.nnbp.gamesapp.ui.screens.games.nineninenine.KippenSchikkenScreen
+import nl.nnbp.gamesapp.ui.screens.games.nineninenine.FlitsScreen
 import nl.nnbp.gamesapp.ui.screens.settings.CloudSyncScreen
 import nl.nnbp.gamesapp.ui.screens.settings.GegevensbeheerScreen
 import nl.nnbp.gamesapp.ui.screens.settings.OpgeslagenSpelersScreen
@@ -239,6 +241,10 @@ fun GamesAppMainShell() {
                         NineNineNineDiceGameScreen(gameType = gameType, onNavigateBack = { navController.popBackStack() })
                     GameType.WINGSPAN, GameType.CATAN, GameType.CARCASSONNE, GameType.KWAKZALVERS, GameType.EL_DORADO, GameType.WEERWOLVEN ->
                         NineNineNineBoardGameScreen(gameType = gameType, onNavigateBack = { navController.popBackStack() })
+                    GameType.KIPPEN_SCHIKKEN ->
+                        KippenSchikkenScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
+                    GameType.FLITS ->
+                        FlitsScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                 }
             }
         }

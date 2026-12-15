@@ -233,6 +233,18 @@ private val quickReferenceEntries: List<QuickReferenceEntry> = listOf(
         )
     ),
     QuickReferenceEntry(
+        title = "Flits",
+        players = "3–6 spelers",
+        scoreType = "Eerste bij 3 punten wint",
+        rules = listOf(
+            "Speel in je beurt 1 kaart met een hogere waarde dan de aflegstapel, OF een kaart met een ster in dezelfde kleur (waarde mag dan ook lager zijn!).",
+            "Jokers hebben geen waarde maar tonen alle kleuren sterren.",
+            "Kun of wil je niet spelen? Dan pas je voor de rest van deze ronde.",
+            "Rondewinst (+1 punt): De laatste speler die overblijft OF de speler die als eerste zijn laatste kaart uitspeelt.",
+            "Winnaar: Wie als eerste 3 punten behaalt, wint het spel!"
+        )
+    ),
+    QuickReferenceEntry(
         title = "Jatten",
         players = "2–6 spelers",
         scoreType = "Eerste 6 dezelfde",
@@ -266,6 +278,18 @@ private val quickReferenceEntries: List<QuickReferenceEntry> = listOf(
             "7: Mag worden opgesplitst over twee pionnen.",
             "Boer: Ruil een eigen pion met een pion van een ander.",
             "Teamspel: Zodra jouw pionnen binnen zijn, help je je teamgenoot!"
+        )
+    ),
+    QuickReferenceEntry(
+        title = "Kippen Schikken",
+        players = "2–4 spelers",
+        scoreType = "Hoogste score wint",
+        rules = listOf(
+            "Doel: Breng orde in het kippenhok en zet alle kippen, kuikens, hanen en kraaien op de juiste plek.",
+            "Kuikens: Zitten het liefst gezellig bij elkaar in groepjes voor extra punten.",
+            "Kippen & hanen: Hebben elk hun eigen voorkeuren voor wie er naast hen mag zitten.",
+            "Kraai: Duldt geen concurrentie en levert minpunten op als hij verkeerd geplaatst is.",
+            "Einde: Zodra het kippenhok vol is wint de speler met de meeste punten!"
         )
     ),
     QuickReferenceEntry(

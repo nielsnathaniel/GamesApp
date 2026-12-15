@@ -509,6 +509,20 @@ val AllDisputeFaqs: List<DisputeFaqItem> = listOf(
         verdict = "✅ JA, BEIDE DRANKJES MOGEN",
         answer = "De Heks mag in één nacht haar levens- én doodsdrankje inzetten, en mag het levensdrankje ook op zichzelf gebruiken.",
         isVerdictAllowed = true
+    ),
+    DisputeFaqItem(
+        gameName = "Flits",
+        question = "Mag je in Flits een lagere kaart spelen als de ster dezelfde kleur heeft?",
+        verdict = "✅ JA, STER IN DEZELFDE KLEUR MAG!",
+        answer = "In Flits mag je altijd een kaart spelen die een hogere waarde heeft, OF een kaart met een ster in dezelfde kleur als de voorgaande kaart (ook als het getal lager is!). Jokers tellen voor alle kleuren.",
+        isVerdictAllowed = true
+    ),
+    DisputeFaqItem(
+        gameName = "Kippen Schikken",
+        question = "Wie wint er bij Kippen Schikken aan het einde van het spel?",
+        verdict = "⚖️ HOOGSTE TOTAALSCORE WINT",
+        answer = "Tel alle pluspunten van goed geschikte kuikens, kippen en hanen bij elkaar op en trek eventuele minpunten van kraaien ervan af. De speler met de hoogste score wint!",
+        isVerdictAllowed = null
     )
 )
 

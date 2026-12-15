@@ -368,6 +368,24 @@ enum class GameType(
         maxPlayers = 16,
         description = "Spelleider-assistent: rollen verdelen, nacht/dag-fasen en levend/dood bijhouden.",
         iconName = "nightlight"
+    ),
+    KIPPEN_SCHIKKEN(
+        id = "Kippen Schikken",
+        displayName = "Kippen Schikken",
+        isLowestScoreWins = false,
+        minPlayers = 2,
+        maxPlayers = 4,
+        description = "Schik kippen, kuikens, hanen en kraaien slim in je kippenhok voor de meeste punten.",
+        iconName = "pets"
+    ),
+    FLITS(
+        id = "Flits",
+        displayName = "Flits",
+        isLowestScoreWins = false,
+        minPlayers = 3,
+        maxPlayers = 6,
+        description = "Speel hoger of een ster in dezelfde kleur — eerste speler bij 3 punten wint!",
+        iconName = "bolt"
     );
 
     companion object {

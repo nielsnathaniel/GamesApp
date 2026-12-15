@@ -156,7 +156,7 @@ struct SettingsView: View {
                                     .font(.headline)
                                     .foregroundColor(.primary)
 
-                                Text("Alle 40 spellen overzichtelijk met zoekbalk")
+                                Text("Alle 42 spellen overzichtelijk met zoekbalk")
                                     .font(.caption)
                                     .foregroundColor(.secondary)
                             }
@@ -227,7 +227,7 @@ struct SettingsView: View {
                     HStack {
                         Text("Ondersteunde Spellen")
                         Spacer()
-                        Text("40 spellen (+ 2 tools)")
+                        Text("42 spellen (+ 2 tools)")
                             .foregroundColor(.secondary)
                     }
                 }
