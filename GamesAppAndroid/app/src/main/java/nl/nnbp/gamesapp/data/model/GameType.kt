@@ -375,7 +375,7 @@ enum class GameType(
         isLowestScoreWins = false,
         minPlayers = 2,
         maxPlayers = 4,
-        description = "Schik kippen, kuikens, hanen en kraaien slim in je kippenhok voor de meeste punten.",
+        description = "Schik hennen, kuikens, hanen, eieren, kloeken, zieke kippen & dierenartsen in je hok!",
         iconName = "pets"
     ),
     FLITS(

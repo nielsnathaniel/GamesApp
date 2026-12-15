@@ -519,10 +519,17 @@ val AllDisputeFaqs: List<DisputeFaqItem> = listOf(
     ),
     DisputeFaqItem(
         gameName = "Kippen Schikken",
-        question = "Wie wint er bij Kippen Schikken aan het einde van het spel?",
-        verdict = "⚖️ HOOGSTE TOTAALSCORE WINT",
-        answer = "Tel alle pluspunten van goed geschikte kuikens, kippen en hanen bij elkaar op en trek eventuele minpunten van kraaien ervan af. De speler met de hoogste score wint!",
+        question = "Tellen 3 kuikens op rij voor 2 paren, en geneest 1 dierenarts meerdere zieke kippen?",
+        verdict = "⚖️ 3 KUIKENS = 5 PT • 1 ARTS = ALLE AANGRENZENDE",
+        answer = "Elk kuiken telt maar voor 1 paar, dus 3 op rij levert 5 pt op (1 paar + 1 los). Eén dierenarts geneest wél alle horizontaal/verticaal aangrenzende zieke kippen naar +6 pt (diagonaal telt nooit!).",
         isVerdictAllowed = null
+    ),
+    DisputeFaqItem(
+        gameName = "Kippen Schikken",
+        question = "Wat gebeurt er als 2 hanen in dezelfde rij of kolom liggen?",
+        verdict = "❌ ALLE BETROKKEN HANEN = 0 PT",
+        answer = "De haan duldt geen concurrentie: liggen er 2 of meer hanen in dezelfde rij of kolom, dan scoor je voor al die hanen 0 punten in plaats van 4 punten.",
+        isVerdictAllowed = false
     )
 )
 

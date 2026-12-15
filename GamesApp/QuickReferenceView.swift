@@ -287,11 +287,14 @@ struct SpelregelsQuickReferenceView: View {
             players: "2–4 spelers",
             scoreType: "Hoogste score wint",
             rules: [
-                "Doel: Breng orde in het kippenhok en zet alle kippen, kuikens, hanen en kraaien op de juiste plek.",
-                "Kuikens: Zitten het liefst gezellig bij elkaar in groepjes voor extra punten.",
-                "Kippen & hanen: Hebben elk hun eigen voorkeuren voor wie er naast hen mag zitten.",
-                "Kraai: Duldt geen concurrentie en levert minpunten op als hij verkeerd geplaatst is.",
-                "Einde: Zodra het kippenhok vol is wint de speler met de meeste punten!"
+                "Einde zodra alle 12 kaarten in elk kippenhok open liggen. Alleen horizontaal & verticaal telt — diagonaal telt NOOIT mee!",
+                "🐔 Hen (groepen naast elkaar): 1 hen = 1 pt, 2 = 3 pt, 3 = 6 pt, 4 = 10 pt, 5 = 15 pt, 6+ = 21 pt (meerdere groepen apart tellen).",
+                "🐥 Kuiken: +5 pt per paar naast elkaar (alleenstaand = 0 pt; 3 op rij = 1 paar = 5 pt; elk kuiken telt maar in 1 paar).",
+                "🐓 Haan: +4 pt als geen andere haan in dezelfde rij én kolom ligt; bij 2+ hanen in dezelfde rij/kolom scoren ze allemaal 0 pt!",
+                "🥚 Eieren: mogen overal liggen, 1 punt per afgebeeld ei (1, 2 of 3 pt).",
+                "🪺 Kloek: +1 punt voor elk ei op horizontaal/verticaal aangrenzende kaarten.",
+                "🤒 Zieke kip: −2 pt zonder dierenarts ernaast, maar +6 pt als er horizontaal/verticaal een dierenarts naast ligt!",
+                "👩‍⚕️ Dierenarts: zelf 0 pt; geneest elke aangrenzende zieke kip (meerdere artsen bij 1 kip geven geen extra punten)."
             ]
         ),
         QuickReferenceGameEntry(

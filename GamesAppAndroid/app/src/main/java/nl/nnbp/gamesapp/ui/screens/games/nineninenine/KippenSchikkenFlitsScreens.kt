@@ -26,8 +26,40 @@ import nl.nnbp.gamesapp.ui.audio.SoundManager
 import nl.nnbp.gamesapp.ui.components.*
 import nl.nnbp.gamesapp.ui.screens.winner.WinnaarScreen
 import nl.nnbp.gamesapp.ui.theme.AccentOrange
+import nl.nnbp.gamesapp.ui.theme.PrimaryBlue
 import nl.nnbp.gamesapp.ui.theme.RoyalPurple
 import nl.nnbp.gamesapp.ui.theme.SuccessGreen
+
+private data class KippenHokBreakdown(
+    val henGroups: List<Int> = emptyList(), // 1=1, 2=3, 3=6, 4=10, 5=15, 6+=21
+    val kuikenParen: Int = 0,               // × 5 pt
+    val hanenGeldig: Int = 0,               // × 4 pt
+    val eieren: Int = 0,                    // × 1 pt
+    val kloekEieren: Int = 0,               // × 1 pt
+    val ziekeKipZonderArts: Int = 0,        // × -2 pt
+    val ziekeKipMetArts: Int = 0            // × +6 pt
+) {
+    val henTotal: Int get() = henGroups.sumOf { henGroupPoints(it) }
+    val total: Int get() = henTotal +
+        (kuikenParen * 5) +
+        (hanenGeldig * 4) +
+        eieren +
+        kloekEieren -
+        (ziekeKipZonderArts * 2) +
+        (ziekeKipMetArts * 6)
+
+    companion object {
+        fun henGroupPoints(size: Int): Int = when {
+            size <= 0 -> 0
+            size == 1 -> 1
+            size == 2 -> 3
+            size == 3 -> 6
+            size == 4 -> 10
+            size == 5 -> 15
+            else -> 21
+        }
+    }
+}
 
 // MARK: - Kippen Schikken (2-4 spelers, hoogste score wint)
 
@@ -61,7 +93,7 @@ fun KippenSchikkenScreen(
     }
 
     var currentRound by remember { mutableIntStateOf(if (isResume && session != null) session.stateData["huidigeRonde"]?.toIntOrNull() ?: 1 else 1) }
-    var useCategories by remember { mutableStateOf(false) }
+    var useCategories by remember { mutableStateOf(true) }
 
     val totals = remember {
         mutableStateListOf<Int>().apply {
@@ -75,15 +107,20 @@ fun KippenSchikkenScreen(
             for (i in 0 until 4) add(saved?.getOrNull(i) ?: 0)
         }
     }
-    val kuikensScores = remember { mutableStateListOf(0, 0, 0, 0) }
-    val kippenScores = remember { mutableStateListOf(0, 0, 0, 0) }
-    val kraaiPenalty = remember { mutableStateListOf(0, 0, 0, 0) }
+    val hokBreakdowns = remember {
+        mutableStateListOf(
+            KippenHokBreakdown(),
+            KippenHokBreakdown(),
+            KippenHokBreakdown(),
+            KippenHokBreakdown()
+        )
+    }
 
     var showRules by remember { mutableStateOf(false) }
     var winnerScores by remember { mutableStateOf<List<PlayerScore>?>(null) }
 
     fun activeNames() = (0 until playerCount).map { i -> playerNames[i].trim().ifEmpty { "Speler ${i + 1}" } }
-    fun roundScoreFor(i: Int) = if (useCategories) (kuikensScores[i] + kippenScores[i] - kraaiPenalty[i]) else directRoundScores[i]
+    fun roundScoreFor(i: Int) = if (useCategories) hokBreakdowns[i].total else directRoundScores[i]
 
     fun saveSession() {
         val names = activeNames()
@@ -105,9 +142,7 @@ fun KippenSchikkenScreen(
         for (i in 0 until playerCount) {
             totals[i] += roundScoreFor(i)
             directRoundScores[i] = 0
-            kuikensScores[i] = 0
-            kippenScores[i] = 0
-            kraaiPenalty[i] = 0
+            hokBreakdowns[i] = KippenHokBreakdown()
         }
         if (currentRound >= targetRounds) {
             val names = activeNames()
@@ -287,14 +322,89 @@ fun KippenSchikkenScreen(
                         }
                         Spacer(Modifier.height(10.dp))
                         if (useCategories) {
-                            KippenCategoryRow("🐥 Kuikens & groepjes", kuikensScores[idx], AccentOrange) {
-                                kuikensScores[idx] = it; saveSession()
+                            val hok = hokBreakdowns[idx]
+                            // 1. Hen-groepen
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("🐔 Hen-groepen (↔ ↕)", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text(
+                                    "+${hok.henTotal} pt",
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (hok.henTotal > 0) AccentOrange else Color.Gray,
+                                    fontSize = 13.sp
+                                )
                             }
-                            KippenCategoryRow("🐓 Kippen & hanen", kippenScores[idx], SuccessGreen) {
-                                kippenScores[idx] = it; saveSession()
+                            Spacer(Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                listOf(1, 2, 3, 4, 5, 6).forEach { size ->
+                                    val lbl = if (size == 6) "6+" else "$size"
+                                    val pts = KippenHokBreakdown.henGroupPoints(size)
+                                    FilledTonalButton(
+                                        onClick = {
+                                            hokBreakdowns[idx] = hok.copy(henGroups = hok.henGroups + size)
+                                            saveSession()
+                                        },
+                                        modifier = Modifier.weight(1f).height(44.dp),
+                                        contentPadding = PaddingValues(2.dp),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text(lbl, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text("+$pts", fontSize = 9.sp, color = AccentOrange)
+                                        }
+                                    }
+                                }
                             }
-                            KippenCategoryRow("🐦‍⬛ Kraaien (minpunten)", kraaiPenalty[idx], Color.Red, prefix = "-") {
-                                kraaiPenalty[idx] = it; saveSession()
+                            if (hok.henGroups.isNotEmpty()) {
+                                Spacer(Modifier.height(6.dp))
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    items(hok.henGroups.size) { gIdx ->
+                                        val size = hok.henGroups[gIdx]
+                                        val lbl = when {
+                                            size >= 6 -> "6+ hennen"
+                                            size == 1 -> "1 hen"
+                                            else -> "$size hennen"
+                                        }
+                                        val pts = KippenHokBreakdown.henGroupPoints(size)
+                                        InputChip(
+                                            selected = true,
+                                            onClick = {
+                                                val updated = hok.henGroups.toMutableList().apply { removeAt(gIdx) }
+                                                hokBreakdowns[idx] = hok.copy(henGroups = updated)
+                                                saveSession()
+                                            },
+                                            label = { Text("$lbl (+$pts)", fontSize = 11.sp) },
+                                            trailingIcon = { Icon(Icons.Default.Close, null, modifier = Modifier.size(14.dp)) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+
+                            KippenMultiplierRow("🐥 Kuiken-paren", "+5 pt per paar (↔ ↕)", hok.kuikenParen, 5, Color(0xFFD4A017)) {
+                                hokBreakdowns[idx] = hok.copy(kuikenParen = it); saveSession()
+                            }
+                            KippenMultiplierRow("🐓 Hanen (uniek rij & kolom)", "+4 pt elk • 2+ = 0 pt", hok.hanenGeldig, 4, AccentOrange) {
+                                hokBreakdowns[idx] = hok.copy(hanenGeldig = it); saveSession()
+                            }
+                            KippenMultiplierRow("🥚 Eieren", "+1 pt per afgebeeld ei", hok.eieren, 1, PrimaryBlue) {
+                                hokBreakdowns[idx] = hok.copy(eieren = it); saveSession()
+                            }
+                            KippenMultiplierRow("🪺 Kloek-eieren (↔ ↕)", "+1 pt per ei naast kloek", hok.kloekEieren, 1, Color(0xFF9C6644)) {
+                                hokBreakdowns[idx] = hok.copy(kloekEieren = it); saveSession()
+                            }
+                            KippenMultiplierRow("🤒 Zieke kip (zonder arts)", "-2 pt per zieke kip", hok.ziekeKipZonderArts, -2, Color.Red) {
+                                hokBreakdowns[idx] = hok.copy(ziekeKipZonderArts = it); saveSession()
+                            }
+                            KippenMultiplierRow("👩‍⚕️ Zieke kip (met arts ↔ ↕)", "+6 pt elk • arts = 0 pt", hok.ziekeKipMetArts, 6, SuccessGreen) {
+                                hokBreakdowns[idx] = hok.copy(ziekeKipMetArts = it); saveSession()
                             }
                         } else {
                             Row(
@@ -337,14 +447,17 @@ fun KippenSchikkenScreen(
     if (showRules) {
         AlertDialog(
             onDismissRequest = { showRules = false },
-            title = { Text("Kippen Schikken Regels", fontWeight = FontWeight.Bold) },
+            title = { Text("Kippen Schikken Puntentelling", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "• 2 tot 4 spelers • vanaf 6 jaar • ca. 15 min.\n" +
-                    "• Breng orde in het kippenhok: elke kip heeft voorkeuren voor haar buren.\n" +
-                    "• Kuikens zitten het liefst bij elkaar voor bonuspunten.\n" +
-                    "• De kraai duldt geen concurrentie en levert strafpunten op.\n" +
-                    "• Hoogste totaalscore aan het einde wint!"
+                    "Einde zodra alle 12 kaarten open liggen. Alleen horizontaal & verticaal telt (NOOIT diagonaal!).\n\n" +
+                    "🐔 Hen (groepen): 1=1pt, 2=3pt, 3=6pt, 4=10pt, 5=15pt, 6+=21pt.\n" +
+                    "🐥 Kuiken: +5 pt per paar naast elkaar (alleenstaand = 0 pt).\n" +
+                    "🐓 Haan: +4 pt als geen andere haan in dezelfde rij én kolom ligt (anders 0 pt voor allemaal).\n" +
+                    "🥚 Eieren: 1, 2 of 3 pt (1 pt per ei, overal in het hok).\n" +
+                    "🪺 Kloek: +1 pt voor elk ei op aangrenzende kaarten.\n" +
+                    "🤒 Zieke kip: -2 pt, óf +6 pt als er een dierenarts naast ligt.\n" +
+                    "👩‍⚕️ Dierenarts: zelf 0 pt (geneest elke aangrenzende zieke kip naar +6 pt)."
                 )
             },
             confirmButton = { TextButton(onClick = { showRules = false }) { Text("Sluiten") } }
@@ -353,31 +466,47 @@ fun KippenSchikkenScreen(
 }
 
 @Composable
-private fun KippenCategoryRow(
+private fun KippenMultiplierRow(
     label: String,
-    value: Int,
+    subtitle: String,
+    count: Int,
+    pointsPerUnit: Int,
     color: Color,
-    prefix: String = "+",
-    onValueChange: (Int) -> Unit
+    onCountChange: (Int) -> Unit
 ) {
+    val total = count * pointsPerUnit
+    val ptsText = when {
+        total == 0 -> "0 pt"
+        total > 0 -> "+$total pt"
+        else -> "$total pt"
+    }
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = ptsText,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (total == 0) Color.Gray else color
+            )
             FilledTonalIconButton(
-                onClick = { onValueChange(maxOf(0, value - 1)) },
+                onClick = { onCountChange(maxOf(0, count - 1)) },
                 modifier = Modifier.size(30.dp)
             ) { Icon(Icons.Default.Remove, null, modifier = Modifier.size(16.dp)) }
             Text(
-                text = if (value == 0) "0" else "$prefix$value",
-                fontWeight = FontWeight.Bold,
-                color = if (value == 0) Color.Gray else color
+                text = "$count",
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 14.sp
             )
             FilledTonalIconButton(
-                onClick = { onValueChange(value + 1) },
+                onClick = { onCountChange(count + 1) },
                 modifier = Modifier.size(30.dp)
             ) { Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp)) }
         }

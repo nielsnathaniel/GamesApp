@@ -442,10 +442,17 @@ struct GameRulesKnowledgeView: View {
         ),
         RuleDisputeItem(
             game: "Kippen Schikken",
-            question: "Wie wint er bij Kippen Schikken aan het einde van het potje?",
-            verdict: "Hoogste totaalscore wint",
+            question: "Tellen 3 kuikens naast elkaar voor 2 paren, en mag een dierenarts meerdere zieke kippen genezen?",
+            verdict: "Kuiken = 1 paar (5 pt) • Arts = alle aangrenzende!",
             verdictType: .rule,
-            explanation: "Zodra het kippenhok gevuld is tel je alle pluspunten van goed geplaatste kuikens, kippen en hanen en trek je eventuele strafpunten (zoals verkeerd geplaatste kraaien) ervan af. De speler met de hoogste score wint!"
+            explanation: "Elk kuiken mag maar in één paar zitten, dus 3 kuikens op rij = 1 paar (5 pt) + 1 alleenstaand (0 pt). Eén dierenarts mag wél meerdere horizontaal/verticaal aangrenzende zieke kippen tegelijk naar +6 pt brengen (diagonaal telt nooit!)."
+        ),
+        RuleDisputeItem(
+            game: "Kippen Schikken",
+            question: "Wat gebeurt er als 2 hanen in dezelfde rij of kolom liggen?",
+            verdict: "Beide hanen = 0 punten!",
+            verdictType: .forbidden,
+            explanation: "De haan duldt geen concurrentie. Zodra er 2 of meer hanen in dezelfde rij óf dezelfde kolom liggen, leveren al die betrokken hanen 0 punten op in plaats van 4 punten."
         )
     ]
 
