@@ -8,6 +8,9 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.os.Build
+import android.view.WindowManager
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import nl.nnbp.gamesapp.data.ActiveGameManager
 import nl.nnbp.gamesapp.data.LiveScoreboardManager
 import nl.nnbp.gamesapp.data.LiveScoreboardPayload
@@ -604,14 +608,43 @@ fun LiveScoreboardDisplayDialog(
         }
     }
 
+    // key(isLandscape) dwingt Android (o.a. Samsung/Pixel) om bij rotatie een vers full-width venster te maken
+    key(isLandscape) {
     Dialog(
         onDismissRequest = {
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             liveManager.stopViewing(clearCode = false)
             onClose()
         },
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnClickOutside = false
+        )
     ) {
+        val dialogView = LocalView.current
+        val dialogConfig = LocalConfiguration.current
+        val dialogIsLandscape = dialogConfig.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+            dialogConfig.screenWidthDp > dialogConfig.screenHeightDp
+
+        // Forceer volledige schermbreedte & -hoogte bij elke rotatie (voorkomt afknippen op Android)
+        LaunchedEffect(dialogConfig.orientation, dialogConfig.screenWidthDp, dialogConfig.screenHeightDp) {
+            (dialogView.parent as? DialogWindowProvider)?.window?.let { window ->
+                WindowCompat.setDecorFitsSystemWindows(window, false)
+                window.setLayout(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT
+                )
+                window.setDimAmount(0f)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    window.attributes = window.attributes.apply {
+                        layoutInDisplayCutoutMode =
+                            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    }
+                }
+            }
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -624,9 +657,11 @@ fun LiveScoreboardDisplayDialog(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = if (isLandscape) 6.dp else 10.dp)
+                    .safeDrawingPadding()
+                    .padding(
+                        horizontal = if (dialogIsLandscape) 12.dp else 16.dp,
+                        vertical = if (dialogIsLandscape) 6.dp else 10.dp
+                    )
             ) {
                 // Bovenbalk
                 Row(
@@ -638,7 +673,7 @@ fun LiveScoreboardDisplayDialog(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.12f))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -648,13 +683,13 @@ fun LiveScoreboardDisplayDialog(
                                 .clip(CircleShape)
                                 .background(if (remotePayload != null) Color(0xFF00E676) else AccentOrange)
                         )
-                        Text("LIVE", color = Color.White, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                        Text("LIVE", color = Color.White, fontWeight = FontWeight.Black, fontSize = 11.sp)
                         Text(
                             "• ${LiveScoreboardManager.shortDisplayCode(roomCode)}",
                             color = Color.White.copy(alpha = 0.75f),
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
+                            fontSize = 11.sp
                         )
                     }
 
@@ -665,7 +700,7 @@ fun LiveScoreboardDisplayDialog(
                         // Draai-knop (werkt ook als Android auto-rotate uit staat)
                         Surface(
                             onClick = {
-                                activity?.requestedOrientation = if (isLandscape) {
+                                activity?.requestedOrientation = if (dialogIsLandscape) {
                                     ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                                 } else {
                                     ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -675,7 +710,7 @@ fun LiveScoreboardDisplayDialog(
                             shape = CircleShape
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
@@ -683,10 +718,10 @@ fun LiveScoreboardDisplayDialog(
                                     imageVector = Icons.Default.ScreenRotation,
                                     contentDescription = "Draai scherm",
                                     tint = Color.White,
-                                    modifier = Modifier.size(15.dp)
+                                    modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = if (isLandscape) "Staand" else "Liggend",
+                                    text = if (dialogIsLandscape) "Staand" else "Liggend",
                                     color = Color.White,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
@@ -694,14 +729,15 @@ fun LiveScoreboardDisplayDialog(
                             }
                         }
 
+                        val iconBtnSize = if (dialogIsLandscape) 32.dp else 36.dp
                         IconButton(
                             onClick = { liveManager.refreshViewerNow() },
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(iconBtnSize)
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.12f))
                         ) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Ververs", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Refresh, contentDescription = "Ververs", tint = Color.White, modifier = Modifier.size(16.dp))
                         }
                         IconButton(
                             onClick = {
@@ -710,31 +746,31 @@ fun LiveScoreboardDisplayDialog(
                                 onClose()
                             },
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(iconBtnSize)
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.16f))
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "Sluiten", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Close, contentDescription = "Sluiten", tint = Color.White, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(if (isLandscape) 8.dp else 12.dp))
+                Spacer(modifier = Modifier.height(if (dialogIsLandscape) 6.dp else 12.dp))
 
                 val payload = remotePayload
                 if (payload != null) {
-                    if (isLandscape) {
+                    if (dialogIsLandscape) {
                         // LANDSCAPE TV-MODUS: 2 kolommen (Links: Spel, Deler & Begint | Rechts: Live Stand)
                         Row(
                             modifier = Modifier.fillMaxSize(),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Column(
                                 modifier = Modifier
-                                    .weight(0.42f)
+                                    .weight(0.40f)
                                     .fillMaxHeight()
                                     .verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 LiveGameTitleBlock(payload = payload, compact = true)
 
@@ -752,12 +788,12 @@ fun LiveScoreboardDisplayDialog(
                             if (payload.players.isNotEmpty()) {
                                 Column(
                                     modifier = Modifier
-                                        .weight(0.58f)
+                                        .weight(0.60f)
                                         .fillMaxHeight()
                                         .verticalScroll(rememberScrollState())
                                 ) {
-                                    LiveRankingListSection(payload)
-                                    Spacer(modifier = Modifier.height(12.dp))
+                                    LiveRankingListSection(payload = payload, compact = true)
+                                    Spacer(modifier = Modifier.height(8.dp))
                                 }
                             }
                         }
@@ -777,7 +813,7 @@ fun LiveScoreboardDisplayDialog(
 
                             if (payload.players.isNotEmpty()) {
                                 LiveDealerStarterBlock(payload = payload, stacked = false)
-                                LiveRankingListSection(payload)
+                                LiveRankingListSection(payload = payload, compact = false)
                             } else {
                                 LiveWaitingCard()
                             }
@@ -815,15 +851,16 @@ fun LiveScoreboardDisplayDialog(
             }
         }
     }
+    }
 }
 
 @Composable
-private fun LiveRankingListSection(payload: LiveScoreboardPayload) {
+private fun LiveRankingListSection(payload: LiveScoreboardPayload, compact: Boolean = false) {
     val ranked = payload.sortedRanking
     val dealerName = payload.safeDealerName
     val starterName = payload.safeStarterName
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -849,20 +886,20 @@ private fun LiveRankingListSection(payload: LiveScoreboardPayload) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(if (compact) 13.dp else 16.dp))
                     .background(if (isLeader) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.07f))
                     .border(
                         width = 1.5.dp,
                         color = if (isLeader) Color(0xFFFFD600).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.08f),
-                        shape = RoundedCornerShape(16.dp)
+                        shape = RoundedCornerShape(if (compact) 13.dp else 16.dp)
                     )
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = if (compact) 11.dp else 14.dp, vertical = if (compact) 7.dp else 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(if (compact) 30.dp else 36.dp)
                         .clip(CircleShape)
                         .background(medalColor.copy(alpha = if (isLeader) 0.25f else 0.12f)),
                     contentAlignment = Alignment.Center
@@ -871,7 +908,7 @@ private fun LiveRankingListSection(payload: LiveScoreboardPayload) {
                         text = if (isLeader) "👑" else "#${idx + 1}",
                         color = medalColor,
                         fontWeight = FontWeight.Black,
-                        fontSize = if (isLeader) 16.sp else 13.sp
+                        fontSize = if (isLeader) (if (compact) 14.sp else 16.sp) else 12.sp
                     )
                 }
 
@@ -879,7 +916,7 @@ private fun LiveRankingListSection(payload: LiveScoreboardPayload) {
                     Text(
                         text = player.name,
                         color = Color.White,
-                        fontSize = 19.sp,
+                        fontSize = if (compact) 16.sp else 19.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -892,7 +929,7 @@ private fun LiveRankingListSection(payload: LiveScoreboardPayload) {
                                     color = AccentOrange,
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Black,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                 )
                             }
                         }
@@ -903,7 +940,7 @@ private fun LiveRankingListSection(payload: LiveScoreboardPayload) {
                                     color = Color(0xFF00E676),
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Black,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                 )
                             }
                         }
@@ -913,7 +950,7 @@ private fun LiveRankingListSection(payload: LiveScoreboardPayload) {
                 Text(
                     text = "${player.score}",
                     color = if (isLeader) Color(0xFFFFD600) else Color.White,
-                    fontSize = 30.sp,
+                    fontSize = if (compact) 24.sp else 30.sp,
                     fontWeight = FontWeight.Black
                 )
             }
@@ -1008,18 +1045,18 @@ private fun LiveDealerStarterBlock(payload: LiveScoreboardPayload, stacked: Bool
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(AccentOrange.copy(alpha = 0.18f))
-                    .border(1.5.dp, AccentOrange.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .border(1.5.dp, AccentOrange.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text("🃏 MOET DELEN", fontSize = 10.sp, fontWeight = FontWeight.Black, color = AccentOrange)
+                    Text("🃏 MOET DELEN", fontSize = 9.sp, fontWeight = FontWeight.Black, color = AccentOrange)
                     Text(
                         text = payload.safeDealerName ?: "-",
-                        fontSize = 20.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Black,
                         color = Color.White,
                         maxLines = 1,
@@ -1031,18 +1068,18 @@ private fun LiveDealerStarterBlock(payload: LiveScoreboardPayload, stacked: Bool
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(Color(0xFF00E676).copy(alpha = 0.18f))
-                    .border(1.5.dp, Color(0xFF00E676).copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .border(1.5.dp, Color(0xFF00E676).copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text("🎯 BEGINT", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color(0xFF00E676))
+                    Text("🎯 BEGINT", fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color(0xFF00E676))
                     Text(
                         text = payload.safeStarterName ?: "-",
-                        fontSize = 20.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Black,
                         color = Color.White,
                         maxLines = 1,
