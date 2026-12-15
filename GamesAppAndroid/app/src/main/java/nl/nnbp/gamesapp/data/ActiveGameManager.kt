@@ -46,6 +46,10 @@ class ActiveGameManager private constructor(context: Context) {
 
         _activeSession.value = session
         persistToDisk(session)
+        try {
+            LiveScoreboardManager.getInstance().publishFromActiveSession(session)
+        } catch (_: Exception) {
+        }
     }
 
     fun clearActiveGame() {

@@ -1163,6 +1163,21 @@ struct CrockinoleGameView: View {
         let total = max(1, alleSchutters.count)
         startSpelerIndex = (startSpelerIndex + 1) % total
         huidigeSchutterIndex = startSpelerIndex
+
+        // Stuur live update naar 2e scherm indien actief
+        let starterTeamIdx = (alleSchutters[safe: startSpelerIndex]?.isWit ?? true) ? 0 : 1
+        LiveScoreboardManager.shared.publishDirectGameUpdate(
+            gameName: "Crokinole",
+            currentRound: huidigeRonde,
+            summary: "Set \(huidigeSet) • Sets: \(teamWitNaam) \(setScores[0]) – \(setScores[1]) \(teamZwartNaam)",
+            playerScores: [
+                (teamWitNaam, totaleScores[0]),
+                (teamZwartNaam, totaleScores[1])
+            ],
+            isLowestScoreWins: false,
+            explicitDealerIndex: 1 - starterTeamIdx,
+            explicitStarterIndex: starterTeamIdx
+        )
     }
 
     private var crokinoleScoreProgression: [RoundScoreDataPoint] {

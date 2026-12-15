@@ -48,6 +48,7 @@ final class ActiveGameManager: ObservableObject {
 
         self.activeSession = session
         persistToDisk(session)
+        LiveScoreboardManager.shared.publishFromActiveSession(session)
     }
 
     /// Ruim het opgeslagen lopende spel op (wanneer het spel voltooid of gereset is)

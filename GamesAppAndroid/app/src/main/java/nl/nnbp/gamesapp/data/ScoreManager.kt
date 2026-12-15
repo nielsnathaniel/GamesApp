@@ -380,6 +380,15 @@ class ScoreManager private constructor(private val context: Context) {
             existingScores.add(scoreEntry)
         }
         persistScores(existingScores)
+        try {
+            LiveScoreboardManager.getInstance().publishFinishedGame(
+                gameName = gameName,
+                playerScores = entries.map { it.playerName to it.score },
+                winnerName = trimmedWinner,
+                isLowestScoreWins = LiveScoreboardManager.isLowestScoreWins(gameName)
+            )
+        } catch (_: Exception) {
+        }
     }
 
     fun saveTeamGame(

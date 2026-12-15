@@ -768,6 +768,14 @@ class ScoreManager: ObservableObject {
             existingScores.append(scoreEntry)
         }
         persistScores(existingScores)
+
+        // Als de host live uitzendt, stuur direct de einduitslag naar het 2e scherm
+        LiveScoreboardManager.shared.publishFinishedGame(
+            gameName: gameName,
+            playerScores: entries.map { ($0.playerName, $0.score) },
+            winnerName: trimmedWinner,
+            isLowestScoreWins: LiveScoreboardManager.isLowestScoreWins(gameName: gameName)
+        )
     }
 
     func saveTeamGame(
@@ -854,6 +862,13 @@ class ScoreManager: ObservableObject {
         existingGames.append(game)
         persistGames(existingGames)
         persistScores(existingScores)
+
+        LiveScoreboardManager.shared.publishFinishedGame(
+            gameName: gameName,
+            playerScores: gameTeams.map { ($0.teamName, $0.score) },
+            winnerName: game.winner,
+            isLowestScoreWins: LiveScoreboardManager.isLowestScoreWins(gameName: gameName)
+        )
     }
 
     func deleteGame(id: UUID) {

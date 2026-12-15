@@ -44,6 +44,7 @@ struct ContentView: View {
     @AppStorage("game_view_mode") private var viewMode: GameViewMode = .tegels
     @ObservedObject private var scoreManager = ScoreManager.shared
     @ObservedObject private var activeGameManager = ActiveGameManager.shared
+    @ObservedObject private var liveScoreboardManager = LiveScoreboardManager.shared
 
     @State private var showDiscardDraftDialog: Bool = false
 
@@ -93,12 +94,13 @@ struct ContentView: View {
     ]
 
     let tools: [(name: String, asset: String, subtitle: String)] = [
+        ("Live Scorebord", "LiveScorebord", "Koppel 2e telefoon voor live stand, deler & starter"),
         ("Wie begint?", "WieBegint", "Bepaal willekeurig de startspeler"),
         ("Tafelschikking", "Tafelschikking", "Wie zit waar aan tafel?")
     ]
 
     private func playCount(for gameName: String) -> Int {
-        if gameName == "Wie begint?" || gameName == "Tafelschikking" { return 0 }
+        if gameName == "Wie begint?" || gameName == "Tafelschikking" || gameName == "Live Scorebord" { return 0 }
         return scoreManager.playedGames.filter { played in
             let n1 = played.gameName.lowercased()
             let n2 = gameName.lowercased()
@@ -156,6 +158,61 @@ struct ContentView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
+                    // Actieve Live Scorebord uitzending banner
+                    if liveScoreboardManager.isHosting {
+                        HStack(spacing: 10) {
+                            Circle()
+                                .fill(Color.green)
+                                .frame(width: 10, height: 10)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("LIVE • Code \(LiveScoreboardManager.shortDisplayCode(liveScoreboardManager.hostRoomCode))")
+                                    .font(.caption.bold())
+                                    .foregroundColor(.green)
+                                if let dealer = liveScoreboardManager.currentHostPayload?.safeDealerName,
+                                   let starter = liveScoreboardManager.currentHostPayload?.safeStarterName {
+                                    Text("🃏 \(dealer)  •  🎯 \(starter)")
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                        .lineLimit(1)
+                                } else {
+                                    Text("2e telefoon kijkt live mee")
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                }
+                            }
+                            Spacer()
+                            Button(action: {
+                                HapticManager.shared.light()
+                                liveScoreboardManager.rotateDealerAndStarter()
+                            }) {
+                                Image(systemName: "forward.fill")
+                                    .font(.caption.bold())
+                                    .padding(8)
+                                    .background(Color.blue.opacity(0.15))
+                                    .foregroundColor(.blue)
+                                    .clipShape(Circle())
+                            }
+                            NavigationLink(destination: LiveScoreboardHubView()) {
+                                Text("Beheer")
+                                    .font(.caption.bold())
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(Color.green)
+                                    .foregroundColor(.white)
+                                    .clipShape(Capsule())
+                            }
+                        }
+                        .padding(12)
+                        .background(Color(UIColor.secondarySystemBackground))
+                        .cornerRadius(14)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14)
+                                .stroke(Color.green.opacity(0.45), lineWidth: 1.5)
+                        )
+                        .padding(.horizontal)
+                        .padding(.top, 4)
+                    }
+
                     // Lopend spel hervatten card
                     if let session = activeGameManager.activeSession {
                         VStack(alignment: .leading, spacing: 10) {
@@ -350,6 +407,23 @@ struct ContentView: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     HStack(spacing: 4) {
+                        NavigationLink(destination: LiveScoreboardHubView()) {
+                            ZStack(alignment: .topTrailing) {
+                                Image(systemName: "dot.radiowaves.left.and.right")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundColor(liveScoreboardManager.isHosting ? .green : .blue)
+                                    .frame(width: 34, height: 34)
+                                    .contentShape(Rectangle())
+                                if liveScoreboardManager.isHosting {
+                                    Circle()
+                                        .fill(Color.green)
+                                        .frame(width: 8, height: 8)
+                                        .offset(x: -2, y: 4)
+                                }
+                            }
+                        }
+                        .accessibilityLabel("Live Scorebord 2e scherm")
+
                         Button(action: {
                             HapticManager.shared.light()
                             withAnimation(.easeInOut(duration: 0.2)) {
@@ -424,8 +498,8 @@ struct ContentView: View {
                                     }
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
-                                    .background(tool.name == "Tafelschikking" ? Color.green : Color.yellow)
-                                    .foregroundColor(.black)
+                                    .background(tool.name == "Live Scorebord" ? Color.blue : (tool.name == "Tafelschikking" ? Color.green : Color.yellow))
+                                    .foregroundColor(tool.name == "Live Scorebord" ? .white : .black)
                                     .clipShape(Capsule())
                                 }
 
@@ -491,8 +565,8 @@ struct ContentView: View {
                             }
                             .padding(.horizontal, 6)
                             .padding(.vertical, 3)
-                            .background(tool.name == "Tafelschikking" ? Color.green : Color.yellow)
-                            .foregroundColor(.black)
+                            .background(tool.name == "Live Scorebord" ? Color.blue : (tool.name == "Tafelschikking" ? Color.green : Color.yellow))
+                            .foregroundColor(tool.name == "Live Scorebord" ? .white : .black)
                             .clipShape(Capsule())
 
                             Image(systemName: "chevron.right")
@@ -577,7 +651,26 @@ struct ContentView: View {
         let cornerRadius: CGFloat = size <= 50 ? 10 : 14
         let symbolFontSize: CGFloat = size * 0.45
 
-        if gameName == "Wie begint?" {
+        if gameName == "Live Scorebord" {
+            ZStack {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color.blue.opacity(0.28), Color.indigo.opacity(0.28)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: size, height: size)
+
+                Image(systemName: "dot.radiowaves.left.and.right")
+                    .font(.system(size: symbolFontSize * 0.92, weight: .bold))
+                    .foregroundColor(.blue)
+            }
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .shadow(color: .black.opacity(0.08), radius: 4, x: 0, y: 2)
+        } else if gameName == "Wie begint?" {
             ZStack {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .fill(
@@ -821,6 +914,8 @@ struct ContentView: View {
             KippenSchikkenSetupView()
         case "Flits":
             FlitsSetupView()
+        case "Live Scorebord":
+            LiveScoreboardHubView()
         case "Wie begint?":
             StartspelerKiezerView()
         case "Tafelschikking":

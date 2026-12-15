@@ -25,12 +25,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nl.nnbp.gamesapp.data.ActiveGameManager
+import nl.nnbp.gamesapp.data.LiveScoreboardManager
 import nl.nnbp.gamesapp.data.ScoreManager
 import nl.nnbp.gamesapp.data.model.GameSortOption
 import nl.nnbp.gamesapp.data.model.GameType
 import nl.nnbp.gamesapp.data.model.Player
 import nl.nnbp.gamesapp.ui.components.GameLogoImage
 import nl.nnbp.gamesapp.ui.components.GameLogoImageByName
+import nl.nnbp.gamesapp.ui.components.LiveScoreboardHubDialog
 import nl.nnbp.gamesapp.ui.components.StartspelerKiezerDialog
 import nl.nnbp.gamesapp.ui.components.TafelschikkingDialog
 import nl.nnbp.gamesapp.ui.theme.AccentOrange
@@ -47,9 +49,13 @@ fun GamesOverviewScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     val scoreManager = remember { ScoreManager.getInstance(context) }
     val activeGameManager = remember { ActiveGameManager.getInstance(context) }
+    val liveScoreboardManager = remember { LiveScoreboardManager.getInstance(context) }
 
     val playedGames by scoreManager.playedGames.collectAsState()
     val activeSession by activeGameManager.activeSession.collectAsState()
+    val isLiveHosting by liveScoreboardManager.isHosting.collectAsState()
+    val liveHostCode by liveScoreboardManager.hostRoomCode.collectAsState()
+    val liveHostPayload by liveScoreboardManager.currentHostPayload.collectAsState()
 
     val uiPrefs = remember { context.getSharedPreferences("games_app_ui_prefs", Context.MODE_PRIVATE) }
     var isListView by remember { mutableStateOf(uiPrefs.getBoolean("games_list_view", false)) }
@@ -58,6 +64,7 @@ fun GamesOverviewScreen(
     var showDiscardDraftDialog by remember { mutableStateOf(false) }
     var showTafelschikkingDialog by remember { mutableStateOf(false) }
     var showStartspelerDialog by remember { mutableStateOf(false) }
+    var showLiveScoreboardDialog by remember { mutableStateOf(false) }
     val savedPlayerNames by scoreManager.savedPlayerNames.collectAsState()
 
     val sortedGames = remember(sortOption, playedGames) {
@@ -85,6 +92,14 @@ fun GamesOverviewScreen(
                     )
                 },
                 actions = {
+                    IconButton(onClick = { showLiveScoreboardDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Default.Sensors,
+                            contentDescription = "Live Scorebord 2e scherm",
+                            tint = if (isLiveHosting) SuccessGreen else PrimaryBlue
+                        )
+                    }
+
                     IconButton(onClick = {
                         isListView = !isListView
                         uiPrefs.edit().putBoolean("games_list_view", isListView).apply()
@@ -139,6 +154,58 @@ fun GamesOverviewScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            // Actieve Live Scorebord uitzending banner
+            if (isLiveHosting) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .clickable { showLiveScoreboardDialog = true },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = SuccessGreen.copy(alpha = 0.14f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(SuccessGreen)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "LIVE • Code ${LiveScoreboardManager.shortDisplayCode(liveHostCode)}",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = SuccessGreen
+                            )
+                            val dealer = liveHostPayload?.safeDealerName
+                            val starter = liveHostPayload?.safeStarterName
+                            Text(
+                                text = if (dealer != null && starter != null) "🃏 $dealer  •  🎯 $starter" else "2e telefoon kijkt live mee",
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(onClick = { liveScoreboardManager.rotateDealerAndStarter() }) {
+                            Icon(Icons.Default.SkipNext, contentDescription = "Schuif 1 door", tint = PrimaryBlue)
+                        }
+                        FilledTonalButton(
+                            onClick = { showLiveScoreboardDialog = true },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                        ) {
+                            Text("Beheer", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+
             // Actieve sessie banner (als er een concept/actief spel is)
             activeSession?.let { session ->
                 Card(
@@ -211,7 +278,17 @@ fun GamesOverviewScreen(
                         ToolsSectionHeader(modifier = Modifier.padding(top = 8.dp))
                     }
 
-                    // 2 langere/brede tegels onder elkaar (breedte van 2 tegels naast elkaar)
+                    // Brede tool-tegels onder elkaar
+                    item(span = { GridItemSpan(2) }) {
+                        ToolWideCard(
+                            emoji = "📡",
+                            title = "Live Scorebord",
+                            subtitle = "Koppel 2e telefoon voor live stand, deler & starter",
+                            badgeColor = PrimaryBlue,
+                            onClick = { showLiveScoreboardDialog = true }
+                        )
+                    }
+
                     item(span = { GridItemSpan(2) }) {
                         ToolWideCard(
                             emoji = "👆",
@@ -250,6 +327,16 @@ fun GamesOverviewScreen(
 
                     item {
                         ToolsSectionHeader(modifier = Modifier.padding(top = 10.dp))
+                    }
+
+                    item {
+                        ToolListCard(
+                            emoji = "📡",
+                            title = "Live Scorebord",
+                            subtitle = "Koppel 2e telefoon voor live stand, deler & starter",
+                            badgeColor = PrimaryBlue,
+                            onClick = { showLiveScoreboardDialog = true }
+                        )
                     }
 
                     item {
@@ -310,6 +397,12 @@ fun GamesOverviewScreen(
             players = players,
             onDismiss = { showStartspelerDialog = false },
             onStartspelerChosen = {}
+        )
+    }
+
+    if (showLiveScoreboardDialog) {
+        LiveScoreboardHubDialog(
+            onDismiss = { showLiveScoreboardDialog = false }
         )
     }
 
