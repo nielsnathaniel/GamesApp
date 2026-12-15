@@ -109,6 +109,7 @@ fun CrockinoleScreen(
     var roundRecords by remember { mutableStateOf(mutableListOf<CrokinoleRoundRecord>()) }
     var showHistorySheet by remember { mutableStateOf(false) }
     var showEditScoresDialog by remember { mutableStateOf(false) }
+    var showBoardScanner by remember { mutableStateOf(false) }
 
     var isGameOver by remember { mutableStateOf(false) }
     var winnerTeamName by remember { mutableStateOf<String?>(null) }
@@ -206,6 +207,9 @@ fun CrockinoleScreen(
                     if (isGameStarted) {
                         IconButton(onClick = { showSettingsDialog = true }) {
                             Icon(Icons.Default.Settings, contentDescription = "Instellingen", tint = PrimaryBlue)
+                        }
+                        IconButton(onClick = { showBoardScanner = true }) {
+                            Icon(Icons.Default.CameraAlt, contentDescription = "Bord scannen", tint = PrimaryBlue)
                         }
                         IconButton(onClick = { showEditScoresDialog = true }) {
                             Icon(Icons.Default.Edit, contentDescription = "Punten wijzigen", tint = AccentOrange)
@@ -624,6 +628,58 @@ fun CrockinoleScreen(
                         }
                     }
 
+                    // Offline Crokinole Bord-Scanner knop
+                    item {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showBoardScanner = true },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = PrimaryBlue.copy(alpha = 0.10f)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryBlue.copy(alpha = 0.30f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(PrimaryBlue),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.CameraAlt,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Bord scannen (Offline AI)",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp
+                                    )
+                                    Text(
+                                        text = "Maak foto van het bord & tel schijven automatisch",
+                                        fontSize = 11.sp,
+                                        color = Color.Gray
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Default.ChevronRight,
+                                    contentDescription = null,
+                                    tint = PrimaryBlue
+                                )
+                            }
+                        }
+                    }
+
                     // Score Invoer
                     item {
                         AppCard {
@@ -864,6 +920,31 @@ fun CrockinoleScreen(
                 setPointsWit = newScores.getOrElse(0) { setPointsWit }
                 setPointsZwart = newScores.getOrElse(1) { setPointsZwart }
                 saveDraft()
+            }
+        )
+    }
+
+    if (showBoardScanner) {
+        CrokinoleBoardScannerDialog(
+            teamWitNaam = teamWitDisplayName,
+            teamZwartNaam = teamZwartDisplayName,
+            initialWit20 = discsWit20,
+            initialZwart20 = discsZwart20,
+            onDismiss = { showBoardScanner = false },
+            onApplyResult = { result ->
+                discsWit20 = result.wit20
+                discsWit15 = result.wit15
+                discsWit10 = result.wit10
+                discsWit5 = result.wit5
+
+                discsZwart20 = result.zwart20
+                discsZwart15 = result.zwart15
+                discsZwart10 = result.zwart10
+                discsZwart5 = result.zwart5
+
+                roundPointsWit = result.witTotaal
+                roundPointsZwart = result.zwartTotaal
+                isCalculatedMode = true
             }
         )
     }

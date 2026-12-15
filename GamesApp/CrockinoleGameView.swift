@@ -54,6 +54,7 @@ struct CrockinoleGameView: View {
     @State private var restoreTargetEntry: CrokinoleRondeEntry? = nil
     @State private var showRestoreDialog: Bool = false
     @State private var showPuntenWijzigenSheet: Bool = false
+    @State private var showBoardScanner: Bool = false
     @State private var showWinnaarView: Bool = false
     @State private var winnaarTeam: String?
 
@@ -158,6 +159,39 @@ struct CrockinoleGameView: View {
                 }
                 .padding(.horizontal)
 
+                // 1b. Offline Crokinole Bord-Scanner knop
+                Button(action: { showBoardScanner = true }) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "camera.viewfinder")
+                            .font(.title3)
+                            .foregroundColor(.white)
+                            .frame(width: 34, height: 34)
+                            .background(Color.indigo)
+                            .cornerRadius(9)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Bord scannen (Offline AI)")
+                                .font(.subheadline.bold())
+                                .foregroundColor(.primary)
+                            Text("Maak foto van het bord & tel schijven automatisch")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption.bold())
+                            .foregroundColor(.indigo)
+                    }
+                    .padding(10)
+                    .background(Color.indigo.opacity(0.10))
+                    .cornerRadius(12)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(Color.indigo.opacity(0.28), lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal)
+
                 // 2. Invoersectie op basis van gekozen telwijze (aanpasbaar via tandwiel)
                 if puntenMethode == "Alles" {
                     directeInvoerSectie
@@ -191,6 +225,13 @@ struct CrockinoleGameView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 HStack(spacing: 12) {
+                    Button(action: {
+                        showBoardScanner = true
+                    }) {
+                        Image(systemName: "camera.viewfinder")
+                            .foregroundColor(.indigo)
+                    }
+
                     Button(action: {
                         toonGeschiedenisSheet = true
                     }) {
@@ -232,6 +273,28 @@ struct CrockinoleGameView: View {
         }
         .sheet(isPresented: $toonGeschiedenisSheet) {
             historySheetView
+        }
+        .sheet(isPresented: $showBoardScanner) {
+            CrokinoleBoardScannerSheet(
+                teamWitNaam: teamWitNaam,
+                teamZwartNaam: teamZwartNaam,
+                initialWit20: schijvenWit20,
+                initialZwart20: schijvenZwart20
+            ) { result in
+                schijvenWit20 = result.wit20
+                schijvenWit15 = result.wit15
+                schijvenWit10 = result.wit10
+                schijvenWit5 = result.wit5
+
+                schijvenZwart20 = result.zwart20
+                schijvenZwart15 = result.zwart15
+                schijvenZwart10 = result.zwart10
+                schijvenZwart5 = result.zwart5
+
+                puntenMethode = "Berekend"
+                herberekenBerekendeScores()
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            }
         }
         .sheet(isPresented: $showPuntenWijzigenSheet) {
             PuntenWijzigenSheet(
