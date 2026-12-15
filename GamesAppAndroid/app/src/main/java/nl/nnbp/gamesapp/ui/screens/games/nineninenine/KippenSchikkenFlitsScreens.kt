@@ -30,7 +30,7 @@ import nl.nnbp.gamesapp.ui.theme.PrimaryBlue
 import nl.nnbp.gamesapp.ui.theme.RoyalPurple
 import nl.nnbp.gamesapp.ui.theme.SuccessGreen
 
-private data class KippenHokBreakdown(
+internal data class KippenHokBreakdown(
     val henGroups: List<Int> = emptyList(), // 1=1, 2=3, 3=6, 4=10, 5=15, 6+=21
     val kuikenParen: Int = 0,               // × 5 pt
     val hanenGeldig: Int = 0,               // × 4 pt
@@ -117,6 +117,7 @@ fun KippenSchikkenScreen(
     }
 
     var showRules by remember { mutableStateOf(false) }
+    var scannerPlayerIdx by remember { mutableStateOf<Int?>(null) }
     var winnerScores by remember { mutableStateOf<List<PlayerScore>?>(null) }
 
     fun activeNames() = (0 until playerCount).map { i -> playerNames[i].trim().ifEmpty { "Speler ${i + 1}" } }
@@ -318,7 +319,23 @@ fun KippenSchikkenScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(names[idx], fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            Text("$previewTotal pt", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = AccentOrange)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = { scannerPlayerIdx = idx },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.height(32.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = AccentOrange)
+                                ) {
+                                    Icon(Icons.Default.CameraAlt, null, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("4×3 Hok", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Text("$previewTotal pt", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = AccentOrange)
+                            }
                         }
                         Spacer(Modifier.height(10.dp))
                         if (useCategories) {
@@ -442,6 +459,20 @@ fun KippenSchikkenScreen(
                 }
             }
         }
+    }
+
+    scannerPlayerIdx?.let { idx ->
+        val names = activeNames()
+        KippenHokScannerDialog(
+            playerName = names.getOrElse(idx) { "Speler ${idx + 1}" },
+            onDismiss = { scannerPlayerIdx = null },
+            onApplyScore = { calculated ->
+                hokBreakdowns[idx] = calculated
+                directRoundScores[idx] = calculated.total
+                useCategories = true
+                saveSession()
+            }
+        )
     }
 
     if (showRules) {

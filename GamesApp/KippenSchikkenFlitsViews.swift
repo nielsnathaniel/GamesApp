@@ -233,6 +233,7 @@ struct KippenSchikkenGameView: View {
     @State private var winnaarNaam: String = ""
     @State private var showResetAlert: Bool = false
     @State private var showRulesSheet: Bool = false
+    @State private var scannerPlayerIdx: Int? = nil
 
     init(spelers: [String], doelRondes: Int = 1) {
         self.spelers = spelers
@@ -295,6 +296,19 @@ struct KippenSchikkenGameView: View {
             Button("Annuleer", role: .cancel) {}
         }
         .sheet(isPresented: $showRulesSheet) { KippenSchikkenRulesSheet() }
+        .sheet(isPresented: Binding(
+            get: { scannerPlayerIdx != nil },
+            set: { if !$0 { scannerPlayerIdx = nil } }
+        )) {
+            if let idx = scannerPlayerIdx, idx < spelers.count {
+                KippenHokScannerSheet(playerName: spelers[idx]) { calculatedHok in
+                    hokScores[idx] = calculatedHok
+                    directeRondePunten[idx] = calculatedHok.totaal
+                    gebruikCategorieen = true
+                    saveActiveSession()
+                }
+            }
+        }
         .sheet(isPresented: $showWinnaarView) {
             WinnaarView(
                 gameName: "Kippen Schikken",
@@ -342,6 +356,22 @@ struct KippenSchikkenGameView: View {
                 Text(spelers[idx])
                     .font(.headline)
                 Spacer()
+                Button(action: {
+                    hapticManager.light()
+                    scannerPlayerIdx = idx
+                }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "camera.viewfinder")
+                        Text("4×3 Hok")
+                    }
+                    .font(.caption).fontWeight(.bold)
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(Color.orange)
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+
                 if doelRondes > 1 {
                     Text("Ronde: \(rondeLabel)")
                         .font(.caption).fontWeight(.semibold)
