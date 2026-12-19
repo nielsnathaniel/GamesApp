@@ -76,7 +76,8 @@ struct StatisticsView: View {
         AppGameInfo(name: "De Zoektocht naar El Dorado", assetName: "ElDorado", defaultIcon: "map.fill", defaultColor: .yellow),
         AppGameInfo(name: "Weerwolven van Wakkerdam", assetName: "Weerwolven", defaultIcon: "moon.fill", defaultColor: .red),
         AppGameInfo(name: "Kippen Schikken", assetName: "KippenSchikken", defaultIcon: "bird.fill", defaultColor: .orange),
-        AppGameInfo(name: "Flits", assetName: "Flits", defaultIcon: "bolt.fill", defaultColor: .purple)
+        AppGameInfo(name: "Flits", assetName: "Flits", defaultIcon: "bolt.fill", defaultColor: .purple),
+        AppGameInfo(name: "Flip 7", assetName: "Flip7", defaultIcon: "7.circle.fill", defaultColor: .teal)
     ]
 
     enum StatSegment: String, CaseIterable, Identifiable {

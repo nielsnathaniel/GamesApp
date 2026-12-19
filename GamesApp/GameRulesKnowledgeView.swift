@@ -48,7 +48,7 @@ struct GameRulesKnowledgeView: View {
         "Alle", "Beverbende", "Balzakken", "Regenwormen", "Love Letter",
         "Ticket to Ride", "30 Seconds", "Cranium", "Qwixx", "Duizenden", "Pig Hole", "Jatten", "Keezen",
         "Bokken Schieten", "Saboteur", "Valse Motten", "Lama Cadabra", "Monopoly Deal", "5 Torens",
-        "Wizard", "Take 5!", "L.A.M.A.", "Clever", "Catan", "Wingspan", "Weerwolven", "Kippen Schikken", "Flits"
+        "Wizard", "Take 5!", "L.A.M.A.", "Clever", "Catan", "Wingspan", "Weerwolven", "Kippen Schikken", "Flits", "Flip 7"
     ]
 
     private let disputes: [RuleDisputeItem] = [
@@ -453,6 +453,20 @@ struct GameRulesKnowledgeView: View {
             verdict: "Beide hanen = 0 punten!",
             verdictType: .forbidden,
             explanation: "De haan duldt geen concurrentie. Zodra er 2 of meer hanen in dezelfde rij óf dezelfde kolom liggen, leveren al die betrokken hanen 0 punten op in plaats van 4 punten."
+        ),
+        RuleDisputeItem(
+            game: "Flip 7",
+            question: "Verdubbelt de ×2-kaart ook de +2/+4/+6/+8/+10 bonuskaarten en de +15 Flip 7-bonus?",
+            verdict: "Nee! Alleen de cijferkaarten (0–12)",
+            verdictType: .forbidden,
+            explanation: "De officiële volgorde in Flip 7 is strikt: eerst de cijferkaarten (0–12) optellen, dán pas ×2 op dat subtotaal, en daarna pas de +2/+4/+6/+8/+10 modifiers en de +15 Flip 7-bonus erbij optellen."
+        ),
+        RuleDisputeItem(
+            game: "Flip 7",
+            question: "Tellen je +4 of +10 modifier-kaarten als je bust gaat of als je 0 cijferkaarten hebt?",
+            verdict: "Bij Bust = 0 pt • Zonder cijfers (bijv. Freeze) = wél punten!",
+            verdictType: .rule,
+            explanation: "Ga je Bust door een dubbel cijfer, dan verlies je alles en scoor je 0 punten (ook modifiers vervallen). Stop je vrijwillig of via Freeze met alleen modifiers (zonder bust), dan mag je die modifier-punten wél bijschrijven!"
         )
     ]
 

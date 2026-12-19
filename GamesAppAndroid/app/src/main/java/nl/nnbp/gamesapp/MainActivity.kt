@@ -44,6 +44,7 @@ import nl.nnbp.gamesapp.ui.screens.games.nineninenine.NineNineNineDiceGameScreen
 import nl.nnbp.gamesapp.ui.screens.games.nineninenine.NineNineNineBoardGameScreen
 import nl.nnbp.gamesapp.ui.screens.games.nineninenine.KippenSchikkenScreen
 import nl.nnbp.gamesapp.ui.screens.games.nineninenine.FlitsScreen
+import nl.nnbp.gamesapp.ui.screens.games.flip7.Flip7Screen
 import nl.nnbp.gamesapp.ui.screens.settings.CloudSyncScreen
 import nl.nnbp.gamesapp.ui.screens.settings.GegevensbeheerScreen
 import nl.nnbp.gamesapp.ui.screens.settings.KippenAITrainerScreen
@@ -255,6 +256,8 @@ fun GamesAppMainShell() {
                         KippenSchikkenScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                     GameType.FLITS ->
                         FlitsScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
+                    GameType.FLIP_7 ->
+                        Flip7Screen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                 }
             }
         }

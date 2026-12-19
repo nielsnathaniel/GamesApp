@@ -530,6 +530,20 @@ val AllDisputeFaqs: List<DisputeFaqItem> = listOf(
         verdict = "❌ ALLE BETROKKEN HANEN = 0 PT",
         answer = "De haan duldt geen concurrentie: liggen er 2 of meer hanen in dezelfde rij of kolom, dan scoor je voor al die hanen 0 punten in plaats van 4 punten.",
         isVerdictAllowed = false
+    ),
+    DisputeFaqItem(
+        gameName = "Flip 7",
+        question = "Verdubbelt de ×2-kaart ook de +2/+4/+6/+8/+10 bonuskaarten en de +15 Flip 7-bonus?",
+        verdict = "❌ NEE! ALLEEN CIJFERKAARTEN (0–12)",
+        answer = "De officiële volgorde in Flip 7 is strikt: eerst je cijferkaarten (0–12) optellen, dán ×2 op dat subtotaal, en daarna pas de +2/+4/+6/+8/+10 modifiers en de +15 Flip 7-bonus erbij optellen.",
+        isVerdictAllowed = false
+    ),
+    DisputeFaqItem(
+        gameName = "Flip 7",
+        question = "Tellen je +4 of +10 modifier-kaarten als je bust gaat of zonder cijferkaarten?",
+        verdict = "⚖️ BUST = 0 PT • ZONDER CIJFERS (BIJV. FREEZE) = WÉL!",
+        answer = "Ga je Bust door een dubbel cijfer, dan scoor je 0 punten (ook modifiers vervallen). Stop je zonder bust (bijv. na Freeze) met alleen modifier-kaarten, dan tel je die modifier-punten wél mee!",
+        isVerdictAllowed = null
     )
 )
 

@@ -90,7 +90,8 @@ struct ContentView: View {
         ("De Zoektocht naar El Dorado", "ElDorado"),
         ("Weerwolven van Wakkerdam", "Weerwolven"),
         ("Kippen Schikken", "KippenSchikken"),
-        ("Flits", "Flits")
+        ("Flits", "Flits"),
+        ("Flip 7", "Flip7")
     ]
 
     let tools: [(name: String, asset: String, subtitle: String)] = [
@@ -776,6 +777,7 @@ struct ContentView: View {
         case "Weerwolven van Wakkerdam": return "moon.fill"
         case "Kippen Schikken": return "bird.fill"
         case "Flits": return "bolt.fill"
+        case "Flip 7": return "7.circle.fill"
         case "Wie begint?": return "hand.tap.fill"
         default: return "gamecontroller.fill"
         }
@@ -822,6 +824,7 @@ struct ContentView: View {
         case "Weerwolven van Wakkerdam": return .red
         case "Kippen Schikken": return .orange
         case "Flits": return .purple
+        case "Flip 7": return .teal
         case "Wie begint?": return .yellow
         default: return .green
         }
@@ -914,6 +917,8 @@ struct ContentView: View {
             KippenSchikkenSetupView()
         case "Flits":
             FlitsSetupView()
+        case "Flip 7":
+            Flip7SetupView()
         case "Live Scorebord":
             LiveScoreboardHubView()
         case "Wie begint?":
@@ -1094,6 +1099,11 @@ struct ContentView: View {
             FlitsGameView(
                 spelers: session.playerNames,
                 doelPunten: Int(session.stateData["doelPunten"] ?? "3") ?? 3
+            )
+        case "Flip 7":
+            Flip7GameView(
+                spelers: session.playerNames,
+                doelScore: Int(session.stateData["doelScore"] ?? "200") ?? 200
             )
         default:
             destinationView(for: session.gameName)

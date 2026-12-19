@@ -62,6 +62,7 @@ fun getGameLogoResId(gameType: GameType): Int? {
         GameType.WEERWOLVEN -> R.drawable.game_weerwolven
         GameType.KIPPEN_SCHIKKEN -> R.drawable.game_kippenschikken
         GameType.FLITS -> R.drawable.game_flits
+        GameType.FLIP_7 -> R.drawable.game_flip7
         else -> null
     }
 }
@@ -108,6 +109,7 @@ fun getGameLogoResIdByName(name: String): Int? {
         norm.contains("weerwol") -> R.drawable.game_weerwolven
         norm.contains("kippen") || norm.contains("schikken") -> R.drawable.game_kippenschikken
         norm.contains("flits") -> R.drawable.game_flits
+        norm.contains("flip7") || norm.contains("flip") -> R.drawable.game_flip7
         else -> null
     }
 }

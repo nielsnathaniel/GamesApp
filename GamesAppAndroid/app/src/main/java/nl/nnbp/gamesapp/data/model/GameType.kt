@@ -386,6 +386,15 @@ enum class GameType(
         maxPlayers = 6,
         description = "Speel hoger of een ster in dezelfde kleur — eerste speler bij 3 punten wint!",
         iconName = "bolt"
+    ),
+    FLIP_7(
+        id = "Flip 7",
+        displayName = "Flip 7",
+        isLowestScoreWins = false,
+        minPlayers = 2,
+        maxPlayers = 12,
+        description = "Push-your-luck kaartspel met cijfers 0–12, ×2 & bonuskaarten — eerste bij 200 punten wint!",
+        iconName = "style"
     );
 
     companion object {

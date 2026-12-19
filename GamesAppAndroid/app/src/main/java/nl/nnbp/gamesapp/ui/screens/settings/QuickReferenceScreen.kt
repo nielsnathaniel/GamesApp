@@ -233,6 +233,18 @@ private val quickReferenceEntries: List<QuickReferenceEntry> = listOf(
         )
     ),
     QuickReferenceEntry(
+        title = "Flip 7",
+        players = "2–12+ spelers",
+        scoreType = "Eerste bij 200 pt wint",
+        rules = listOf(
+            "Draai kaarten om (0 t/m 12) zonder ooit een dubbel cijfer te krijgen — of stop op tijd om je punten te banken.",
+            "Officiële telvolgorde: (1) Som van unieke cijferkaarten → (2) ×2 alléén op de cijferkaarten → (3) +2/+4/+6/+8/+10 modifiers → (4) +15 bonus bij 7 unieke cijferkaarten (Flip 7!).",
+            "Bust (dubbel cijfer zonder Second Chance) = 0 punten voor de hele ronde (ook modifiers vervallen).",
+            "Actiekaarten: Freeze (verplicht stoppen & banken), Flip Three (direct 3 kaarten trekken), Second Chance (beschermt 1x tegen bust).",
+            "Zodra iemand aan het einde van een ronde 200+ punten heeft, wint de speler met de hoogste totaalscore!"
+        )
+    ),
+    QuickReferenceEntry(
         title = "Flits",
         players = "3–6 spelers",
         scoreType = "Eerste bij 3 punten wint",
