@@ -113,6 +113,19 @@ struct ContentView: View {
         }.count
     }
 
+    /// Verwijdert voorvoegsels/lidwoorden (De, Het, Een, 't, The, A, An) voor natuurlijke alfabetische sortering
+    private func alphabeticalSortKey(for name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = trimmed.lowercased()
+        let articles = ["de ", "het ", "een ", "'t ", "the ", "a ", "an "]
+        for article in articles {
+            if lower.hasPrefix(article) {
+                return String(trimmed.dropFirst(article.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        }
+        return trimmed
+    }
+
     private var sortedGames: [(String, String)] {
         switch sortOption {
         case .populair:
@@ -129,7 +142,13 @@ struct ContentView: View {
         case .toegevoegd:
             return games
         case .alfabetisch:
-            return games.sorted { $0.0.localizedCaseInsensitiveCompare($1.0) == .orderedAscending }
+            return games.sorted {
+                let k1 = alphabeticalSortKey(for: $0.0)
+                let k2 = alphabeticalSortKey(for: $1.0)
+                let cmp = k1.localizedCaseInsensitiveCompare(k2)
+                if cmp != .orderedSame { return cmp == .orderedAscending }
+                return $0.0.localizedCaseInsensitiveCompare($1.0) == .orderedAscending
+            }
         }
     }
 

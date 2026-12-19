@@ -74,7 +74,10 @@ fun GamesOverviewScreen(
                 GameType.entries.sortedByDescending { counts[it.displayName] ?: 0 }
             }
             GameSortOption.ALFABETISCH -> {
-                GameType.entries.sortedBy { it.displayName }
+                GameType.entries.sortedWith(
+                    compareBy<GameType> { stripLeadingArticle(it.displayName) }
+                        .thenBy { it.displayName.lowercase() }
+                )
             }
             GameSortOption.TOEGEVOEGD -> {
                 GameType.entries
@@ -731,4 +734,17 @@ fun ToolListCard(
             )
         }
     }
+}
+
+
+private fun stripLeadingArticle(name: String): String {
+    val trimmed = name.trim()
+    val lower = trimmed.lowercase()
+    val articles = listOf("de ", "het ", "een ", "'t ", "the ", "a ", "an ")
+    for (article in articles) {
+        if (lower.startsWith(article)) {
+            return lower.removePrefix(article).trim()
+        }
+    }
+    return lower
 }

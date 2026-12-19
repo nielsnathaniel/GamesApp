@@ -579,10 +579,32 @@ struct SpelregelsQuickReferenceView: View {
         )
     ]
 
+    private func alphabeticalSortKey(for title: String) -> String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = trimmed.lowercased()
+        let articles = ["de ", "het ", "een ", "'t ", "the ", "a ", "an "]
+        for article in articles {
+            if lower.hasPrefix(article) {
+                return String(trimmed.dropFirst(article.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        }
+        return trimmed
+    }
+
+    private var sortedEntries: [QuickReferenceGameEntry] {
+        entries.sorted {
+            let k1 = alphabeticalSortKey(for: $0.title)
+            let k2 = alphabeticalSortKey(for: $1.title)
+            let cmp = k1.localizedCaseInsensitiveCompare(k2)
+            if cmp != .orderedSame { return cmp == .orderedAscending }
+            return $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
+        }
+    }
+
     private var filteredEntries: [QuickReferenceGameEntry] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return entries }
-        return entries.filter { entry in
+        guard !query.isEmpty else { return sortedEntries }
+        return sortedEntries.filter { entry in
             entry.title.localizedCaseInsensitiveContains(query)
                 || entry.players.localizedCaseInsensitiveContains(query)
                 || entry.scoreType.localizedCaseInsensitiveContains(query)

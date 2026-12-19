@@ -556,6 +556,18 @@ private val quickReferenceEntries: List<QuickReferenceEntry> = listOf(
     )
 )
 
+private fun stripQuickRefArticle(title: String): String {
+    val trimmed = title.trim()
+    val lower = trimmed.lowercase()
+    val articles = listOf("de ", "het ", "een ", "'t ", "the ", "a ", "an ")
+    for (article in articles) {
+        if (lower.startsWith(article)) {
+            return lower.removePrefix(article).trim()
+        }
+    }
+    return lower
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuickReferenceScreen(
@@ -564,12 +576,19 @@ fun QuickReferenceScreen(
     var searchQuery by remember { mutableStateOf("") }
     var expandedTitles by remember { mutableStateOf(setOf<String>()) }
 
+    val sortedEntries = remember {
+        quickReferenceEntries.sortedWith(
+            compareBy<QuickReferenceEntry> { stripQuickRefArticle(it.title) }
+                .thenBy { it.title.lowercase() }
+        )
+    }
+
     val filteredEntries = remember(searchQuery) {
         val q = searchQuery.trim()
         if (q.isEmpty()) {
-            quickReferenceEntries
+            sortedEntries
         } else {
-            quickReferenceEntries.filter { entry ->
+            sortedEntries.filter { entry ->
                 entry.title.contains(q, ignoreCase = true) ||
                     entry.players.contains(q, ignoreCase = true) ||
                     entry.scoreType.contains(q, ignoreCase = true) ||
