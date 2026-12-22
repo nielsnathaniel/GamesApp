@@ -19,10 +19,10 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "nl.nnbp.gamesapp"
+        applicationId = "com.nntertainment.gamesapp"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
+        versionCode = 17
         versionName = "1.4.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
