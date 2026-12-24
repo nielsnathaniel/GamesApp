@@ -47,6 +47,8 @@ struct ContentView: View {
     @ObservedObject private var liveScoreboardManager = LiveScoreboardManager.shared
 
     @State private var showDiscardDraftDialog: Bool = false
+    @AppStorage("gamesapp_has_seen_onboarding_v1") private var hasSeenOnboarding: Bool = false
+    @State private var showOnboarding: Bool = false
 
     let games = [
         ("Nmbr9", "Nmbr9"),
@@ -171,6 +173,17 @@ struct ContentView: View {
                     Label("Instellingen", systemImage: "gearshape")
                 }
                 .tag(2)
+        }
+        .onAppear {
+            if !hasSeenOnboarding {
+                showOnboarding = true
+            }
+        }
+        .fullScreenCover(isPresented: $showOnboarding) {
+            AppOnboardingView {
+                hasSeenOnboarding = true
+                showOnboarding = false
+            }
         }
     }
 

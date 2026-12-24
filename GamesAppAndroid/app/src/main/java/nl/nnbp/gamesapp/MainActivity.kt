@@ -13,6 +13,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import nl.nnbp.gamesapp.data.model.GameType
+import nl.nnbp.gamesapp.ui.components.AppOnboardingDialog
 import nl.nnbp.gamesapp.ui.navigation.Screen
 import nl.nnbp.gamesapp.ui.screens.games.GamesOverviewScreen
 import nl.nnbp.gamesapp.ui.screens.games.balzakken.BalzakkenScreen
@@ -68,11 +69,22 @@ class MainActivity : ComponentActivity() {
             }
 
             GamesAppTheme(darkTheme = isDark) {
+                val onboardingPrefs = remember { getSharedPreferences("games_app_onboarding_prefs", MODE_PRIVATE) }
+                var showOnboarding by remember { mutableStateOf(!onboardingPrefs.getBoolean("has_seen_onboarding_v1", false)) }
+
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
                     GamesAppMainShell()
+                    if (showOnboarding) {
+                        AppOnboardingDialog(
+                            onFinish = {
+                                onboardingPrefs.edit().putBoolean("has_seen_onboarding_v1", true).apply()
+                                showOnboarding = false
+                            }
+                        )
+                    }
                 }
             }
         }

@@ -4,6 +4,7 @@ struct SettingsView: View {
     @ObservedObject private var scoreManager = ScoreManager.shared
     @ObservedObject private var themeManager = ThemeManager.shared
     @ObservedObject private var soundManager = SoundManager.shared
+    @State private var showOnboardingSheet: Bool = false
 
     var body: some View {
         NavigationStack {
@@ -156,7 +157,7 @@ struct SettingsView: View {
                                     .font(.headline)
                                     .foregroundColor(.primary)
 
-                                Text("Alle 42 spellen overzichtelijk met zoekbalk")
+                                Text("Alle 43 spellen overzichtelijk met zoekbalk")
                                     .font(.caption)
                                     .foregroundColor(.secondary)
                             }
@@ -181,6 +182,88 @@ struct SettingsView: View {
                                     .foregroundColor(.primary)
 
                                 Text("Train de offline kaartscanner op jouw echte kaarten")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+
+                // 2b. Introductie, Spel aanvragen & Feedback (los van elkaar)
+                Section(header: Label("Hulp, Verzoekjes & Feedback", systemImage: "sparkles")) {
+                    Button(action: {
+                        HapticManager.shared.light()
+                        showOnboardingSheet = true
+                    }) {
+                        HStack(spacing: 14) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 10)
+                                    .fill(Color.blue.opacity(0.14))
+                                    .frame(width: 40, height: 40)
+                                Image(systemName: "sparkles")
+                                    .foregroundColor(.blue)
+                                    .font(.system(size: 18))
+                            }
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Introductie & Rondleiding")
+                                    .font(.headline)
+                                    .foregroundColor(.primary)
+
+                                Text("Uitleg over spellen, tools, koppelcode & instellingen")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.bold())
+                                .foregroundColor(.secondary)
+                        }
+                        .padding(.vertical, 4)
+                    }
+
+                    NavigationLink(destination: GameRequestView()) {
+                        HStack(spacing: 14) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 10)
+                                    .fill(Color.teal.opacity(0.16))
+                                    .frame(width: 40, height: 40)
+                                Image(systemName: "plus.bubble.fill")
+                                    .foregroundColor(.teal)
+                                    .font(.system(size: 18))
+                            }
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Spel aanvragen")
+                                    .font(.headline)
+                                    .foregroundColor(.primary)
+
+                                Text("Mis je een spel? Stuur direct een spelverzoek")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+
+                    NavigationLink(destination: AppFeedbackView()) {
+                        HStack(spacing: 14) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 10)
+                                    .fill(Color.indigo.opacity(0.15))
+                                    .frame(width: 40, height: 40)
+                                Image(systemName: "text.bubble.fill")
+                                    .foregroundColor(.indigo)
+                                    .font(.system(size: 18))
+                            }
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Feedback geven")
+                                    .font(.headline)
+                                    .foregroundColor(.primary)
+
+                                Text("Tips, ideeën, vragen of een foutje melden")
                                     .font(.caption)
                                     .foregroundColor(.secondary)
                             }
@@ -245,13 +328,13 @@ struct SettingsView: View {
                     HStack {
                         Text("Versie")
                         Spacer()
-                        Text("\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.3.9") (iOS 18+)")
+                        Text("\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.5.0") (iOS 18+)")
                             .foregroundColor(.secondary)
                     }
                     HStack {
                         Text("Ondersteunde Spellen")
                         Spacer()
-                        Text("42 spellen (+ 2 tools)")
+                        Text("43 spellen (+ 3 tools)")
                             .foregroundColor(.secondary)
                     }
                 }
@@ -259,6 +342,11 @@ struct SettingsView: View {
             .navigationTitle("Instellingen")
             .onAppear {
                 scoreManager.refresh()
+            }
+            .fullScreenCover(isPresented: $showOnboardingSheet) {
+                AppOnboardingView {
+                    showOnboardingSheet = false
+                }
             }
         }
     }
