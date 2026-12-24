@@ -1,10 +1,5 @@
 package nl.nnbp.gamesapp.ui.components
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,12 +28,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import nl.nnbp.gamesapp.data.model.GameType
 import nl.nnbp.gamesapp.ui.theme.AccentOrange
 import nl.nnbp.gamesapp.ui.theme.PrimaryBlue
 import nl.nnbp.gamesapp.ui.theme.RoyalPurple
 import nl.nnbp.gamesapp.ui.theme.SuccessGreen
+import org.json.JSONObject
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import java.util.UUID
 
 private data class OnboardingSlideData(
     val icon: ImageVector,
@@ -359,7 +366,58 @@ fun AppOnboardingDialog(
     }
 }
 
-// MARK: - 2. Spel Aanvragen Dialog (Verzoekjes)
+// MARK: - Server Helper (Firebase Realtime Database - Write-Only Inbox)
+
+private object ServerInboxClient {
+    private const val DATABASE_URL = "https://gamesapp-858bc-default-rtdb.europe-west1.firebasedatabase.app"
+
+    private fun makeEntryId(): String {
+        val sdf = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("Europe/Amsterdam")
+        }
+        val stamp = sdf.format(Date())
+        val suffix = UUID.randomUUID().toString().replace("-", "").take(6).uppercase(Locale.US)
+        return "$stamp-$suffix"
+    }
+
+    fun makeReadableDate(): String {
+        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("Europe/Amsterdam")
+        }
+        return sdf.format(Date())
+    }
+
+    suspend fun submit(collection: String, payload: JSONObject): Result<Unit> = withContext(Dispatchers.IO) {
+        var connection: HttpURLConnection? = null
+        try {
+            val entryId = makeEntryId()
+            val url = URL("$DATABASE_URL/$collection/$entryId.json")
+            connection = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "PUT"
+                connectTimeout = 15_000
+                readTimeout = 15_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { writer ->
+                writer.write(payload.toString())
+                writer.flush()
+            }
+            val code = connection.responseCode
+            if (code in 200..299) {
+                Result.success(Unit)
+            } else {
+                Result.failure(Exception("Server foutcode $code"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            connection?.disconnect()
+        }
+    }
+}
+
+// MARK: - 2. Spel Aanvragen Dialog (Verzoekjes -> Direct naar Server)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -367,13 +425,17 @@ fun GameRequestDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
     var gameName by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Kaartspel") }
     var selectedWinType by remember { mutableStateOf("Hoogste score") }
     var scoringNotes by remember { mutableStateOf("") }
     var senderName by remember { mutableStateOf("") }
-    var showFallback by remember { mutableStateOf(false) }
-    var copied by remember { mutableStateOf(false) }
+
+    var isSending by remember { mutableStateOf(false) }
+    var didSendSuccess by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val categories = listOf("Kaartspel", "Bordspel", "Dobbelspel", "Partyspel", "Anders")
     val winTypes = listOf("Hoogste score", "Laagste score", "Eerste bij doel", "Weet ik niet")
@@ -384,21 +446,6 @@ fun GameRequestDialog(
         } catch (_: Exception) {
             "1.5.0"
         }
-    }
-
-    fun buildBody(): String {
-        val sb = StringBuilder()
-        sb.appendLine("Hoi NNtertainment,")
-        sb.appendLine()
-        sb.appendLine("Ik wil graag een nieuw spel aanvragen voor GamesApp:")
-        sb.appendLine("• Spelnaam: ${gameName.trim()}")
-        sb.appendLine("• Type spel: $selectedCategory")
-        sb.appendLine("• Wie wint: $selectedWinType")
-        if (scoringNotes.isNotBlank()) sb.appendLine("• Uitleg / wensen puntentelling: ${scoringNotes.trim()}")
-        if (senderName.isNotBlank()) sb.appendLine("• Aangevraagd door: ${senderName.trim()}")
-        sb.appendLine()
-        sb.append("Platform: Android ${Build.VERSION.RELEASE} • GamesApp v$versionName")
-        return sb.toString()
     }
 
     Dialog(
@@ -417,155 +464,244 @@ fun GameRequestDialog(
                 )
             }
         ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF00897B).copy(alpha = 0.12f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(Icons.Default.AddComment, contentDescription = null, tint = Color(0xFF00897B), modifier = Modifier.size(28.dp))
-                        Column {
-                            Text("Mis je een spel in GamesApp?", fontWeight = FontWeight.Bold)
-                            Text("Stuur direct een spelverzoek, dan kijken we of we hem in een volgende update kunnen toevoegen!", fontSize = 12.sp, color = Color.Gray)
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = gameName,
-                    onValueChange = { gameName = it },
-                    label = { Text("Naam van het spel *") },
-                    placeholder = { Text("Bijv. Skyjo, Skip-Bo, Beverclan...") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Text("Soort spel", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    categories.take(3).forEach { cat ->
-                        FilterChip(
-                            selected = selectedCategory == cat,
-                            onClick = { selectedCategory = cat },
-                            label = { Text(cat, fontSize = 12.sp) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    categories.drop(3).forEach { cat ->
-                        FilterChip(
-                            selected = selectedCategory == cat,
-                            onClick = { selectedCategory = cat },
-                            label = { Text(cat, fontSize = 12.sp) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                Text("Wie wint?", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        winTypes.take(2).forEach { wt ->
-                            FilterChip(
-                                selected = selectedWinType == wt,
-                                onClick = { selectedWinType = wt },
-                                label = { Text(wt, fontSize = 12.sp) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        winTypes.drop(2).forEach { wt ->
-                            FilterChip(
-                                selected = selectedWinType == wt,
-                                onClick = { selectedWinType = wt },
-                                label = { Text(wt, fontSize = 12.sp) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = scoringNotes,
-                    onValueChange = { scoringNotes = it },
-                    label = { Text("Uitleg / wensen puntentelling (optioneel)") },
-                    minLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = senderName,
-                    onValueChange = { senderName = it },
-                    label = { Text("Jouw naam (optioneel)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Button(
-                    onClick = {
-                        val subject = "[GamesApp Spelverzoek] ${gameName.trim()}"
-                        val body = buildBody()
-                        val sent = openEmailOrShare(context, subject, body)
-                        if (!sent) showFallback = true
-                    },
-                    enabled = gameName.isNotBlank(),
+            if (didSendSuccess) {
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00897B))
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(28.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(Icons.Default.Send, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Verstuur spelverzoek", fontWeight = FontWeight.Bold)
-                }
-
-                Text(
-                    "Opent je mail-app met een vooringevuld verzoek naar info@nntertainment.nl.",
-                    fontSize = 11.sp,
-                    color = Color.Gray,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (showFallback) {
-                    FilledTonalButton(
-                        onClick = {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            cm?.setPrimaryClip(ClipData.newPlainText("Spelverzoek", "Aan: info@nntertainment.nl\n\n${buildBody()}"))
-                            copied = true
-                        },
-                        modifier = Modifier.fillMaxWidth()
+                    Box(
+                        modifier = Modifier
+                            .size(92.dp)
+                            .clip(CircleShape)
+                            .background(SuccessGreen.copy(alpha = 0.15f)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(if (copied) Icons.Default.Check else Icons.Default.ContentCopy, contentDescription = null)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (copied) "Verzoek gekopieerd!" else "Kopieer tekst + info@nntertainment.nl")
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = SuccessGreen,
+                            modifier = Modifier.size(56.dp)
+                        )
                     }
+                    Spacer(modifier = Modifier.height(18.dp))
+                    Text("Spelverzoek ontvangen!", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        "Bedankt! Jouw aanvraag voor \"${gameName.trim()}\" is direct binnengekomen op de server. We kijken of we dit spel in een volgende update kunnen toevoegen.",
+                        fontSize = 14.sp,
+                        color = Color.Gray,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Button(
+                        onClick = {
+                            gameName = ""
+                            scoringNotes = ""
+                            errorMessage = null
+                            didSendSuccess = false
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00897B))
+                    ) {
+                        Text("Nog een spel aanvragen", fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    TextButton(onClick = onDismiss) {
+                        Text("Terug naar Instellingen")
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Card(
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF00897B).copy(alpha = 0.12f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(Icons.Default.AddComment, contentDescription = null, tint = Color(0xFF00897B), modifier = Modifier.size(28.dp))
+                            Column {
+                                Text("Mis je een spel in GamesApp?", fontWeight = FontWeight.Bold)
+                                Text("Dien een verzoek in, dan komt het direct binnen op de GamesApp-server!", fontSize = 12.sp, color = Color.Gray)
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = gameName,
+                        onValueChange = { gameName = it },
+                        label = { Text("Naam van het spel *") },
+                        placeholder = { Text("Bijv. Skyjo, Skip-Bo, Beverclan...") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Text("Soort spel", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        categories.take(3).forEach { cat ->
+                            FilterChip(
+                                selected = selectedCategory == cat,
+                                onClick = { selectedCategory = cat },
+                                label = { Text(cat, fontSize = 12.sp) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        categories.drop(3).forEach { cat ->
+                            FilterChip(
+                                selected = selectedCategory == cat,
+                                onClick = { selectedCategory = cat },
+                                label = { Text(cat, fontSize = 12.sp) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    Text("Wie wint?", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            winTypes.take(2).forEach { wt ->
+                                FilterChip(
+                                    selected = selectedWinType == wt,
+                                    onClick = { selectedWinType = wt },
+                                    label = { Text(wt, fontSize = 12.sp) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            winTypes.drop(2).forEach { wt ->
+                                FilterChip(
+                                    selected = selectedWinType == wt,
+                                    onClick = { selectedWinType = wt },
+                                    label = { Text(wt, fontSize = 12.sp) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = scoringNotes,
+                        onValueChange = { scoringNotes = it },
+                        label = { Text("Uitleg / wensen puntentelling (optioneel)") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = senderName,
+                        onValueChange = { senderName = it },
+                        label = { Text("Jouw naam (optioneel)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    errorMessage?.let { err ->
+                        Card(
+                            shape = RoundedCornerShape(10.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFD32F2F))
+                                Text(err, fontSize = 12.sp, color = Color(0xFFB71C1C))
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = {
+                            val trimmedName = gameName.trim().take(120)
+                            if (trimmedName.isEmpty() || isSending) return@Button
+                            isSending = true
+                            errorMessage = null
+
+                            val payload = JSONObject().apply {
+                                put("gameName", trimmedName)
+                                put("category", selectedCategory.take(40))
+                                put("winCondition", selectedWinType.take(40))
+                                if (scoringNotes.isNotBlank()) put("notes", scoringNotes.trim().take(1500))
+                                if (senderName.isNotBlank()) put("senderName", senderName.trim().take(80))
+                                put("platform", "Android ${Build.VERSION.RELEASE}".take(40))
+                                put("appVersion", versionName.take(32))
+                                put("createdAt", System.currentTimeMillis())
+                                put("createdDate", ServerInboxClient.makeReadableDate())
+                                put("status", "nieuw")
+                            }
+
+                            scope.launch {
+                                val result = ServerInboxClient.submit("game_requests", payload)
+                                isSending = false
+                                if (result.isSuccess) {
+                                    didSendSuccess = true
+                                } else {
+                                    errorMessage = "Versturen mislukt. Controleer je internetverbinding en probeer het opnieuw."
+                                }
+                            }
+                        },
+                        enabled = gameName.isNotBlank() && !isSending,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00897B))
+                    ) {
+                        if (isSending) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Versturen...", fontWeight = FontWeight.Bold)
+                        } else {
+                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Verstuur spelverzoek", fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    Text(
+                        "Wordt direct en anoniem (zonder e-mailadres) verzonden naar de GamesApp-server.",
+                        fontSize = 11.sp,
+                        color = Color.Gray,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
     }
 }
 
-// MARK: - 3. Feedback Geven Dialog (Los van Spelverzoeken)
+// MARK: - 3. Feedback Geven Dialog (Los van Spelverzoeken -> Direct naar Server)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -573,6 +709,8 @@ fun AppFeedbackDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
     val feedbackCategories = listOf(
         "💡 Idee / Verbetering",
         "🐛 Foutje / Bug",
@@ -584,8 +722,10 @@ fun AppFeedbackDialog(
     var rating by remember { mutableIntStateOf(5) }
     var message by remember { mutableStateOf("") }
     var senderName by remember { mutableStateOf("") }
-    var showFallback by remember { mutableStateOf(false) }
-    var copied by remember { mutableStateOf(false) }
+
+    var isSending by remember { mutableStateOf(false) }
+    var didSendSuccess by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val versionName = remember {
         try {
@@ -593,25 +733,6 @@ fun AppFeedbackDialog(
         } catch (_: Exception) {
             "1.5.0"
         }
-    }
-
-    fun buildBody(): String {
-        val stars = "★".repeat(rating) + "☆".repeat((5 - rating).coerceAtLeast(0))
-        val sb = StringBuilder()
-        sb.appendLine("Hoi NNtertainment,")
-        sb.appendLine()
-        sb.appendLine("Hierbij mijn feedback over GamesApp:")
-        sb.appendLine("• Categorie: $selectedCategory")
-        sb.appendLine("• Waardering: $stars ($rating/5)")
-        sb.appendLine()
-        sb.appendLine(message.trim())
-        if (senderName.isNotBlank()) {
-            sb.appendLine()
-            sb.appendLine("Van: ${senderName.trim()}")
-        }
-        sb.appendLine()
-        sb.append("Platform: Android ${Build.VERSION.RELEASE} • GamesApp v$versionName")
-        return sb.toString()
     }
 
     Dialog(
@@ -630,167 +751,231 @@ fun AppFeedbackDialog(
                 )
             }
         ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = PrimaryBlue.copy(alpha = 0.12f))
+            if (didSendSuccess) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(28.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(92.dp)
+                            .clip(CircleShape)
+                            .background(PrimaryBlue.copy(alpha = 0.15f)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Feedback, contentDescription = null, tint = PrimaryBlue, modifier = Modifier.size(28.dp))
-                        Column {
-                            Text("Help GamesApp verbeteren", fontWeight = FontWeight.Bold)
-                            Text("Deel een tip, idee, vraag of meld een foutje (los van spelverzoeken).", fontSize = 12.sp, color = Color.Gray)
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = PrimaryBlue,
+                            modifier = Modifier.size(56.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(18.dp))
+                    Text("Bedankt voor je feedback!", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        "Jouw bericht is direct opgeslagen op de GamesApp-server. Zo helpen we samen de app steeds beter te maken.",
+                        fontSize = 14.sp,
+                        color = Color.Gray,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Button(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("Terug naar Instellingen", fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    TextButton(
+                        onClick = {
+                            message = ""
+                            errorMessage = null
+                            didSendSuccess = false
                         }
+                    ) {
+                        Text("Nog een bericht sturen")
                     }
                 }
-
-                Text("Waar gaat je feedback over?", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        feedbackCategories.take(2).forEach { cat ->
-                            FilterChip(
-                                selected = selectedCategory == cat,
-                                onClick = { selectedCategory = cat },
-                                label = { Text(cat, fontSize = 12.sp) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        feedbackCategories.drop(2).forEach { cat ->
-                            FilterChip(
-                                selected = selectedCategory == cat,
-                                onClick = { selectedCategory = cat },
-                                label = { Text(cat, fontSize = 12.sp) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-
-                // Sterrenbeoordeling
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
+                    Card(
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = PrimaryBlue.copy(alpha = 0.12f))
+                    ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("Hoe bevalt GamesApp?", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text("$rating/5", fontWeight = FontWeight.Bold, color = AccentOrange, fontSize = 13.sp)
+                            Icon(Icons.Default.Feedback, contentDescription = null, tint = PrimaryBlue, modifier = Modifier.size(28.dp))
+                            Column {
+                                Text("Help GamesApp verbeteren", fontWeight = FontWeight.Bold)
+                                Text("Deel een tip, idee, vraag of meld een foutje (los van spelverzoeken).", fontSize = 12.sp, color = Color.Gray)
+                            }
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (star in 1..5) {
-                                Icon(
-                                    imageVector = if (star <= rating) Icons.Default.Star else Icons.Default.StarBorder,
-                                    contentDescription = "$star sterren",
-                                    tint = if (star <= rating) Color(0xFFFFC107) else Color.Gray,
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clickable { rating = star }
+                    }
+
+                    Text("Waar gaat je feedback over?", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            feedbackCategories.take(2).forEach { cat ->
+                                FilterChip(
+                                    selected = selectedCategory == cat,
+                                    onClick = { selectedCategory = cat },
+                                    label = { Text(cat, fontSize = 12.sp) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            feedbackCategories.drop(2).forEach { cat ->
+                                FilterChip(
+                                    selected = selectedCategory == cat,
+                                    onClick = { selectedCategory = cat },
+                                    label = { Text(cat, fontSize = 12.sp) },
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
                         }
                     }
-                }
 
-                OutlinedTextField(
-                    value = message,
-                    onValueChange = { message = it },
-                    label = { Text("Jouw feedback of melding *") },
-                    placeholder = { Text("Typ hier je bericht...") },
-                    minLines = 4,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = senderName,
-                    onValueChange = { senderName = it },
-                    label = { Text("Jouw naam (optioneel)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Button(
-                    onClick = {
-                        val subject = "[GamesApp Feedback] $selectedCategory"
-                        val body = buildBody()
-                        val sent = openEmailOrShare(context, subject, body)
-                        if (!sent) showFallback = true
-                    },
-                    enabled = message.isNotBlank(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Default.Send, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Verstuur feedback", fontWeight = FontWeight.Bold)
-                }
-
-                Text(
-                    "Opent je mail-app met een vooringevuld bericht naar info@nntertainment.nl.",
-                    fontSize = 11.sp,
-                    color = Color.Gray,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (showFallback) {
-                    FilledTonalButton(
-                        onClick = {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            cm?.setPrimaryClip(ClipData.newPlainText("Feedback", "Aan: info@nntertainment.nl\n\n${buildBody()}"))
-                            copied = true
-                        },
-                        modifier = Modifier.fillMaxWidth()
+                    // Sterrenbeoordeling
+                    Card(
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                     ) {
-                        Icon(if (copied) Icons.Default.Check else Icons.Default.ContentCopy, contentDescription = null)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (copied) "Feedback gekopieerd!" else "Kopieer tekst + info@nntertainment.nl")
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Hoe bevalt GamesApp?", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text("$rating/5", fontWeight = FontWeight.Bold, color = AccentOrange, fontSize = 13.sp)
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                for (star in 1..5) {
+                                    Icon(
+                                        imageVector = if (star <= rating) Icons.Default.Star else Icons.Default.StarBorder,
+                                        contentDescription = "$star sterren",
+                                        tint = if (star <= rating) Color(0xFFFFC107) else Color.Gray,
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clickable { rating = star }
+                                    )
+                                }
+                            }
+                        }
                     }
+
+                    OutlinedTextField(
+                        value = message,
+                        onValueChange = { message = it },
+                        label = { Text("Jouw feedback of melding *") },
+                        placeholder = { Text("Typ hier je bericht...") },
+                        minLines = 4,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = senderName,
+                        onValueChange = { senderName = it },
+                        label = { Text("Jouw naam (optioneel)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    errorMessage?.let { err ->
+                        Card(
+                            shape = RoundedCornerShape(10.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFD32F2F))
+                                Text(err, fontSize = 12.sp, color = Color(0xFFB71C1C))
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = {
+                            val trimmedMessage = message.trim().take(2000)
+                            if (trimmedMessage.isEmpty() || isSending) return@Button
+                            isSending = true
+                            errorMessage = null
+
+                            val payload = JSONObject().apply {
+                                put("category", selectedCategory.take(50))
+                                put("rating", rating.coerceIn(1, 5))
+                                put("message", trimmedMessage)
+                                if (senderName.isNotBlank()) put("senderName", senderName.trim().take(80))
+                                put("platform", "Android ${Build.VERSION.RELEASE}".take(40))
+                                put("appVersion", versionName.take(32))
+                                put("createdAt", System.currentTimeMillis())
+                                put("createdDate", ServerInboxClient.makeReadableDate())
+                                put("status", "nieuw")
+                            }
+
+                            scope.launch {
+                                val result = ServerInboxClient.submit("feedback", payload)
+                                isSending = false
+                                if (result.isSuccess) {
+                                    didSendSuccess = true
+                                } else {
+                                    errorMessage = "Versturen mislukt. Controleer je internetverbinding en probeer het opnieuw."
+                                }
+                            }
+                        },
+                        enabled = message.isNotBlank() && !isSending,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        if (isSending) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Versturen...", fontWeight = FontWeight.Bold)
+                        } else {
+                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Verstuur feedback", fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    Text(
+                        "Wordt direct en anoniem (zonder e-mailadres) verzonden naar de GamesApp-server.",
+                        fontSize = 11.sp,
+                        color = Color.Gray,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
-    }
-}
-
-private fun openEmailOrShare(context: Context, subject: String, body: String): Boolean {
-    return try {
-        val mailUri = Uri.parse(
-            "mailto:info@nntertainment.nl?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}"
-        )
-        val emailIntent = Intent(Intent.ACTION_SENDTO, mailUri)
-        if (emailIntent.resolveActivity(context.packageManager) != null) {
-            context.startActivity(emailIntent)
-            true
-        } else {
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_EMAIL, arrayOf("info@nntertainment.nl"))
-                putExtra(Intent.EXTRA_SUBJECT, subject)
-                putExtra(Intent.EXTRA_TEXT, body)
-            }
-            context.startActivity(Intent.createChooser(shareIntent, "Verstuur naar info@nntertainment.nl"))
-            true
-        }
-    } catch (_: Exception) {
-        false
     }
 }

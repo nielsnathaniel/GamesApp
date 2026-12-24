@@ -14,6 +14,49 @@
         ".write": "$vault.matches(/^[A-Z0-9][A-Z0-9-]{3,31}$/)",
         ".validate": "!newData.exists() || (newData.hasChildren(['appVersion', 'lastUpdated']) && newData.child('appVersion').isString() && newData.child('appVersion').val().length <= 32 && newData.child('lastUpdated').isNumber())"
       }
+    },
+    "game_requests": {
+      ".read": false,
+      ".write": false,
+      "$requestId": {
+        ".read": false,
+        ".write": "!data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['gameName', 'category', 'winCondition', 'platform', 'appVersion', 'createdAt']) && newData.child('gameName').isString() && newData.child('gameName').val().length >= 1 && newData.child('gameName').val().length <= 120 && newData.child('category').isString() && newData.child('category').val().length <= 40 && newData.child('winCondition').isString() && newData.child('winCondition').val().length <= 40 && (!newData.child('notes').exists() || (newData.child('notes').isString() && newData.child('notes').val().length <= 1500)) && (!newData.child('senderName').exists() || (newData.child('senderName').isString() && newData.child('senderName').val().length <= 80)) && newData.child('platform').isString() && newData.child('platform').val().length <= 40 && newData.child('appVersion').isString() && newData.child('appVersion').val().length <= 32 && newData.child('createdAt').isNumber() && (!newData.child('createdDate').exists() || (newData.child('createdDate').isString() && newData.child('createdDate').val().length <= 40)) && (!newData.child('status').exists() || (newData.child('status').isString() && newData.child('status').val().length <= 20))",
+        "$other": {
+          ".validate": false
+        },
+        "gameName": { ".validate": true },
+        "category": { ".validate": true },
+        "winCondition": { ".validate": true },
+        "notes": { ".validate": true },
+        "senderName": { ".validate": true },
+        "platform": { ".validate": true },
+        "appVersion": { ".validate": true },
+        "createdAt": { ".validate": true },
+        "createdDate": { ".validate": true },
+        "status": { ".validate": true }
+      }
+    },
+    "feedback": {
+      ".read": false,
+      ".write": false,
+      "$feedbackId": {
+        ".read": false,
+        ".write": "!data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['category', 'rating', 'message', 'platform', 'appVersion', 'createdAt']) && newData.child('category').isString() && newData.child('category').val().length <= 50 && newData.child('rating').isNumber() && newData.child('rating').val() >= 1 && newData.child('rating').val() <= 5 && newData.child('message').isString() && newData.child('message').val().length >= 1 && newData.child('message').val().length <= 2000 && (!newData.child('senderName').exists() || (newData.child('senderName').isString() && newData.child('senderName').val().length <= 80)) && newData.child('platform').isString() && newData.child('platform').val().length <= 40 && newData.child('appVersion').isString() && newData.child('appVersion').val().length <= 32 && newData.child('createdAt').isNumber() && (!newData.child('createdDate').exists() || (newData.child('createdDate').isString() && newData.child('createdDate').val().length <= 40)) && (!newData.child('status').exists() || (newData.child('status').isString() && newData.child('status').val().length <= 20))",
+        "$other": {
+          ".validate": false
+        },
+        "category": { ".validate": true },
+        "rating": { ".validate": true },
+        "message": { ".validate": true },
+        "senderName": { ".validate": true },
+        "platform": { ".validate": true },
+        "appVersion": { ".validate": true },
+        "createdAt": { ".validate": true },
+        "createdDate": { ".validate": true },
+        "status": { ".validate": true }
+      }
     }
   }
 }

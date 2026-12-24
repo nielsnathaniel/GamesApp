@@ -273,18 +273,69 @@ struct AppOnboardingView: View {
     }
 }
 
-// MARK: - 2. Spel Aanvragen (Verzoekjes)
+// MARK: - Server Helper (Firebase Realtime Database - Write-Only Inbox)
+
+private enum ServerInboxClient {
+    private static let databaseUrl = "https://gamesapp-858bc-default-rtdb.europe-west1.firebasedatabase.app"
+
+    private static func makeEntryId() -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "Europe/Amsterdam") ?? .current
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let stamp = formatter.string(from: Date())
+        let suffix = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(6)).uppercased()
+        return "\(stamp)-\(suffix)"
+    }
+
+    static func makeReadableDate() -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "Europe/Amsterdam") ?? .current
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        return formatter.string(from: Date())
+    }
+
+    static func submit(collection: String, payload: [String: Any]) async throws {
+        let entryId = makeEntryId()
+        guard let url = URL(string: "\(databaseUrl)/\(collection)/\(entryId).json") else {
+            throw URLError(.badURL)
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "PUT"
+        request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.timeoutInterval = 15
+        request.httpBody = try JSONSerialization.data(withJSONObject: payload, options: [])
+
+        let (_, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw URLError(.badServerResponse)
+        }
+        guard (200...299).contains(http.statusCode) else {
+            throw NSError(
+                domain: "GamesAppInbox",
+                code: http.statusCode,
+                userInfo: [NSLocalizedDescriptionKey: "Server gaf foutcode \(http.statusCode) terug."]
+            )
+        }
+    }
+}
+
+// MARK: - 2. Spel Aanvragen (Verzoekjes -> Direct naar Server)
 
 struct GameRequestView: View {
-    @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
 
     @State private var gameName: String = ""
     @State private var gameCategory: String = "Kaartspel"
     @State private var winCondition: String = "Hoogste score"
     @State private var scoringNotes: String = ""
     @State private var senderName: String = ""
-    @State private var showFallbackBox: Bool = false
-    @State private var copiedConfirmation: Bool = false
+
+    @State private var isSending: Bool = false
+    @State private var didSendSuccess: Bool = false
+    @State private var errorMessage: String? = nil
 
     private let categories = ["Kaartspel", "Bordspel", "Dobbelspel", "Partyspel", "Anders"]
     private let winTypes = ["Hoogste score", "Laagste score", "Eerste bij doel", "Weet ik niet"]
@@ -293,145 +344,203 @@ struct GameRequestView: View {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.5.0"
     }
 
-    private var formattedBody: String {
-        var lines = [
-            "Hoi NNtertainment,",
-            "",
-            "Ik wil graag een nieuw spel aanvragen voor GamesApp:",
-            "• Spelnaam: \(gameName.trimmingCharacters(in: .whitespacesAndNewlines))",
-            "• Type spel: \(gameCategory)",
-            "• Wie wint: \(winCondition)"
-        ]
-        let notes = scoringNotes.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !notes.isEmpty {
-            lines.append("• Uitleg / wensen puntentelling: \(notes)")
-        }
-        let sender = senderName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !sender.isEmpty {
-            lines.append("• Aangevraagd door: \(sender)")
-        }
-        lines.append("")
-        lines.append("Platform: iOS • GamesApp v\(appVersion)")
-        return lines.joined(separator: "\n")
-    }
-
     private var canSubmit: Bool {
-        !gameName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !gameName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSending
     }
 
     var body: some View {
-        Form {
-            Section {
-                HStack(spacing: 12) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(Color.teal.opacity(0.16))
-                            .frame(width: 44, height: 44)
-                        Image(systemName: "plus.bubble.fill")
-                            .font(.title3)
-                            .foregroundColor(.teal)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Mis je een spel?")
-                            .font(.headline)
-                        Text("Dien een verzoek in, dan kijken we of we dit spel kunnen toevoegen aan een volgende update!")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                }
-                .padding(.vertical, 4)
-            }
-
-            Section(header: Text("Welk spel wil je graag?")) {
-                TextField("Naam van het spel (bijv. Skyjo, Skip-Bo)", text: $gameName)
-
-                Picker("Soort spel", selection: $gameCategory) {
-                    ForEach(categories, id: \.self) { cat in
-                        Text(cat).tag(cat)
-                    }
+        if didSendSuccess {
+            VStack(spacing: 18) {
+                Spacer()
+                ZStack {
+                    Circle()
+                        .fill(Color.green.opacity(0.15))
+                        .frame(width: 96, height: 96)
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 56))
+                        .foregroundColor(.green)
                 }
 
-                Picker("Wie wint?", selection: $winCondition) {
-                    ForEach(winTypes, id: \.self) { wt in
-                        Text(wt).tag(wt)
-                    }
-                }
-            }
+                Text("Spelverzoek ontvangen!")
+                    .font(.title2.bold())
 
-            Section(header: Text("Extra uitleg (optioneel)")) {
-                TextField("Bijv. hoeveel rondes, speciale bonuspunten of doelscore...", text: $scoringNotes, axis: .vertical)
-                    .lineLimit(3...6)
+                Text("Bedankt! Jouw aanvraag voor \"\(gameName.trimmingCharacters(in: .whitespacesAndNewlines))\" is direct binnengekomen op de server. We kijken of we dit spel in een volgende update kunnen toevoegen.")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 28)
 
-                TextField("Jouw naam (optioneel)", text: $senderName)
-            }
-
-            Section {
-                Button(action: sendRequest) {
-                    HStack {
-                        Spacer()
-                        Image(systemName: "paperplane.fill")
-                        Text("Verstuur spelverzoek")
-                            .fontWeight(.bold)
-                        Spacer()
-                    }
-                }
-                .disabled(!canSubmit)
-            } footer: {
-                Text("Opent je mail-app met een vooringevuld verzoek naar info@nntertainment.nl.")
-            }
-
-            if showFallbackBox {
-                Section(header: Text("Geen mail-app ingesteld?")) {
-                    Text("Kopieer je verzoek hieronder of deel het direct naar info@nntertainment.nl:")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-
+                VStack(spacing: 10) {
                     Button(action: {
-                        UIPasteboard.general.string = "Aan: info@nntertainment.nl\nOnderwerp: [GamesApp Spelverzoek] \(gameName)\n\n\(formattedBody)"
-                        HapticManager.shared.light()
-                        copiedConfirmation = true
+                        gameName = ""
+                        scoringNotes = ""
+                        errorMessage = nil
+                        didSendSuccess = false
                     }) {
-                        Label(copiedConfirmation ? "Verzoek gekopieerd!" : "Kopieer tekst + e-mailadres", systemImage: copiedConfirmation ? "checkmark.circle.fill" : "doc.on.doc")
+                        Text("Nog een spel aanvragen")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(Color.teal)
+                            .foregroundColor(.white)
+                            .cornerRadius(14)
                     }
 
-                    ShareLink(item: "Aan: info@nntertainment.nl\nOnderwerp: [GamesApp Spelverzoek] \(gameName)\n\n\(formattedBody)") {
-                        Label("Deel via andere app (bijv. Gmail / Mail)", systemImage: "square.and.arrow.up")
+                    Button(action: { dismiss() }) {
+                        Text("Terug naar Instellingen")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.secondary)
+                            .padding(.vertical, 8)
                     }
                 }
+                .padding(.horizontal, 28)
+                .padding(.top, 8)
+
+                Spacer()
             }
+            .navigationTitle("Spel aanvragen")
+            .navigationBarTitleDisplayMode(.inline)
+        } else {
+            Form {
+                Section {
+                    HStack(spacing: 12) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(Color.teal.opacity(0.16))
+                                .frame(width: 44, height: 44)
+                            Image(systemName: "plus.bubble.fill")
+                                .font(.title3)
+                                .foregroundColor(.teal)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Mis je een spel?")
+                                .font(.headline)
+                            Text("Dien een verzoek in, dan komt het direct binnen op de GamesApp-server!")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Section(header: Text("Welk spel wil je graag?")) {
+                    TextField("Naam van het spel (bijv. Skyjo, Skip-Bo)", text: $gameName)
+
+                    Picker("Soort spel", selection: $gameCategory) {
+                        ForEach(categories, id: \.self) { cat in
+                            Text(cat).tag(cat)
+                        }
+                    }
+
+                    Picker("Wie wint?", selection: $winCondition) {
+                        ForEach(winTypes, id: \.self) { wt in
+                            Text(wt).tag(wt)
+                        }
+                    }
+                }
+
+                Section(header: Text("Extra uitleg (optioneel)")) {
+                    TextField("Bijv. hoeveel rondes, speciale bonuspunten of doelscore...", text: $scoringNotes, axis: .vertical)
+                        .lineLimit(3...6)
+
+                    TextField("Jouw naam (optioneel)", text: $senderName)
+                }
+
+                if let errorMessage = errorMessage {
+                    Section {
+                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundColor(.red)
+                    }
+                }
+
+                Section {
+                    Button(action: sendRequest) {
+                        HStack {
+                            Spacer()
+                            if isSending {
+                                ProgressView()
+                                    .padding(.trailing, 6)
+                                Text("Versturen...")
+                                    .fontWeight(.bold)
+                            } else {
+                                Image(systemName: "paperplane.fill")
+                                Text("Verstuur spelverzoek")
+                                    .fontWeight(.bold)
+                            }
+                            Spacer()
+                        }
+                    }
+                    .disabled(!canSubmit)
+                } footer: {
+                    Text("Wordt direct en anoniem (zonder e-mailadres) verzonden naar de GamesApp-server.")
+                }
+            }
+            .navigationTitle("Spel aanvragen")
+            .navigationBarTitleDisplayMode(.inline)
         }
-        .navigationTitle("Spel aanvragen")
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func sendRequest() {
+        let trimmedName = String(gameName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
+        guard !trimmedName.isEmpty else { return }
+
         HapticManager.shared.medium()
-        let subject = "[GamesApp Spelverzoek] \(gameName.trimmingCharacters(in: .whitespacesAndNewlines))"
-        let encodedSubject = subject.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        let encodedBody = formattedBody.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        if let url = URL(string: "mailto:info@nntertainment.nl?subject=\(encodedSubject)&body=\(encodedBody)") {
-            openURL(url) { accepted in
-                if !accepted {
-                    showFallbackBox = true
+        isSending = true
+        errorMessage = nil
+
+        var payload: [String: Any] = [
+            "gameName": trimmedName,
+            "category": String(gameCategory.prefix(40)),
+            "winCondition": String(winCondition.prefix(40)),
+            "platform": String("iOS \(UIDevice.current.systemVersion)".prefix(40)),
+            "appVersion": String(appVersion.prefix(32)),
+            "createdAt": Int64(Date().timeIntervalSince1970 * 1000),
+            "createdDate": ServerInboxClient.makeReadableDate(),
+            "status": "nieuw"
+        ]
+
+        let trimmedNotes = String(scoringNotes.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1500))
+        if !trimmedNotes.isEmpty {
+            payload["notes"] = trimmedNotes
+        }
+
+        let trimmedSender = String(senderName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
+        if !trimmedSender.isEmpty {
+            payload["senderName"] = trimmedSender
+        }
+
+        Task {
+            do {
+                try await ServerInboxClient.submit(collection: "game_requests", payload: payload)
+                await MainActor.run {
+                    isSending = false
+                    HapticManager.shared.success()
+                    didSendSuccess = true
+                }
+            } catch {
+                await MainActor.run {
+                    isSending = false
+                    errorMessage = "Versturen mislukt. Controleer je internetverbinding en probeer het opnieuw."
                 }
             }
-        } else {
-            showFallbackBox = true
         }
     }
 }
 
-// MARK: - 3. Feedback Geven (Los van Spelverzoeken)
+// MARK: - 3. Feedback Geven (Los van Spelverzoeken -> Direct naar Server)
 
 struct AppFeedbackView: View {
-    @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
 
     @State private var category: String = "💡 Idee / Verbetering"
     @State private var rating: Int = 5
     @State private var message: String = ""
     @State private var senderName: String = ""
-    @State private var showFallbackBox: Bool = false
-    @State private var copiedConfirmation: Bool = false
+
+    @State private var isSending: Bool = false
+    @State private var didSendSuccess: Bool = false
+    @State private var errorMessage: String? = nil
 
     private let feedbackCategories = [
         "💡 Idee / Verbetering",
@@ -444,144 +553,196 @@ struct AppFeedbackView: View {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.5.0"
     }
 
-    private var formattedBody: String {
-        var lines = [
-            "Hoi NNtertainment,",
-            "",
-            "Hierbij mijn feedback over GamesApp:",
-            "• Categorie: \(category)",
-            "• Waardering: \(String(repeating: "★", count: rating))\(String(repeating: "☆", count: max(0, 5 - rating))) (\(rating)/5)",
-            "",
-            message.trimmingCharacters(in: .whitespacesAndNewlines)
-        ]
-        let sender = senderName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !sender.isEmpty {
-            lines.append("")
-            lines.append("Van: \(sender)")
-        }
-        lines.append("")
-        lines.append("Platform: iOS \(UIDevice.current.systemVersion) • GamesApp v\(appVersion)")
-        return lines.joined(separator: "\n")
-    }
-
     private var canSubmit: Bool {
-        !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSending
     }
 
     var body: some View {
-        Form {
-            Section {
-                HStack(spacing: 12) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(Color.blue.opacity(0.15))
-                            .frame(width: 44, height: 44)
-                        Image(systemName: "text.bubble.fill")
-                            .font(.title3)
-                            .foregroundColor(.blue)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Help GamesApp beter te maken")
+        if didSendSuccess {
+            VStack(spacing: 18) {
+                Spacer()
+                ZStack {
+                    Circle()
+                        .fill(Color.blue.opacity(0.15))
+                        .frame(width: 96, height: 96)
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 56))
+                        .foregroundColor(.blue)
+                }
+
+                Text("Bedankt voor je feedback!")
+                    .font(.title2.bold())
+
+                Text("Jouw bericht is direct opgeslagen op de GamesApp-server. Zo helpen we samen de app steeds beter te maken.")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 28)
+
+                VStack(spacing: 10) {
+                    Button(action: { dismiss() }) {
+                        Text("Terug naar Instellingen")
                             .font(.headline)
-                        Text("Deel een tip, verbetering, vraag of meld een foutje (los van spelverzoeken).")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(Color.blue)
+                            .foregroundColor(.white)
+                            .cornerRadius(14)
                     }
-                }
-                .padding(.vertical, 4)
-            }
-
-            Section(header: Text("Waar gaat je feedback over?")) {
-                Picker("Categorie", selection: $category) {
-                    ForEach(feedbackCategories, id: \.self) { cat in
-                        Text(cat).tag(cat)
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Hoe bevalt GamesApp?")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                    HStack(spacing: 10) {
-                        ForEach(1...5, id: \.self) { star in
-                            Button(action: {
-                                HapticManager.shared.light()
-                                rating = star
-                            }) {
-                                Image(systemName: star <= rating ? "star.fill" : "star")
-                                    .font(.title2)
-                                    .foregroundColor(star <= rating ? .yellow : .gray.opacity(0.4))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        Spacer()
-                        Text("\(rating)/5")
-                            .font(.caption.bold())
-                            .foregroundColor(.secondary)
-                    }
-                }
-                .padding(.vertical, 4)
-            }
-
-            Section(header: Text("Jouw bericht")) {
-                TextField("Typ hier je feedback, tip of bugmelding...", text: $message, axis: .vertical)
-                    .lineLimit(4...8)
-
-                TextField("Jouw naam (optioneel)", text: $senderName)
-            }
-
-            Section {
-                Button(action: sendFeedback) {
-                    HStack {
-                        Spacer()
-                        Image(systemName: "paperplane.fill")
-                        Text("Verstuur feedback")
-                            .fontWeight(.bold)
-                        Spacer()
-                    }
-                }
-                .disabled(!canSubmit)
-            } footer: {
-                Text("Opent je mail-app met een vooringevuld bericht naar info@nntertainment.nl.")
-            }
-
-            if showFallbackBox {
-                Section(header: Text("Geen mail-app ingesteld?")) {
-                    Text("Kopieer je feedback of verstuur via een andere mail-app naar info@nntertainment.nl:")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
 
                     Button(action: {
-                        UIPasteboard.general.string = "Aan: info@nntertainment.nl\nOnderwerp: [GamesApp Feedback] \(category)\n\n\(formattedBody)"
-                        HapticManager.shared.light()
-                        copiedConfirmation = true
+                        message = ""
+                        errorMessage = nil
+                        didSendSuccess = false
                     }) {
-                        Label(copiedConfirmation ? "Feedback gekopieerd!" : "Kopieer tekst + e-mailadres", systemImage: copiedConfirmation ? "checkmark.circle.fill" : "doc.on.doc")
-                    }
-
-                    ShareLink(item: "Aan: info@nntertainment.nl\nOnderwerp: [GamesApp Feedback] \(category)\n\n\(formattedBody)") {
-                        Label("Deel via andere app (bijv. Gmail / Mail)", systemImage: "square.and.arrow.up")
+                        Text("Nog een bericht sturen")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.secondary)
+                            .padding(.vertical, 8)
                     }
                 }
+                .padding(.horizontal, 28)
+                .padding(.top, 8)
+
+                Spacer()
             }
+            .navigationTitle("Feedback geven")
+            .navigationBarTitleDisplayMode(.inline)
+        } else {
+            Form {
+                Section {
+                    HStack(spacing: 12) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(Color.blue.opacity(0.15))
+                                .frame(width: 44, height: 44)
+                            Image(systemName: "text.bubble.fill")
+                                .font(.title3)
+                                .foregroundColor(.blue)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Help GamesApp beter te maken")
+                                .font(.headline)
+                            Text("Deel een tip, verbetering, vraag of meld een foutje (los van spelverzoeken).")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Section(header: Text("Waar gaat je feedback over?")) {
+                    Picker("Categorie", selection: $category) {
+                        ForEach(feedbackCategories, id: \.self) { cat in
+                            Text(cat).tag(cat)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Hoe bevalt GamesApp?")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                        HStack(spacing: 10) {
+                            ForEach(1...5, id: \.self) { star in
+                                Button(action: {
+                                    HapticManager.shared.light()
+                                    rating = star
+                                }) {
+                                    Image(systemName: star <= rating ? "star.fill" : "star")
+                                        .font(.title2)
+                                        .foregroundColor(star <= rating ? .yellow : .gray.opacity(0.4))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            Spacer()
+                            Text("\(rating)/5")
+                                .font(.caption.bold())
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Section(header: Text("Jouw bericht")) {
+                    TextField("Typ hier je feedback, tip of bugmelding...", text: $message, axis: .vertical)
+                        .lineLimit(4...8)
+
+                    TextField("Jouw naam (optioneel)", text: $senderName)
+                }
+
+                if let errorMessage = errorMessage {
+                    Section {
+                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundColor(.red)
+                    }
+                }
+
+                Section {
+                    Button(action: sendFeedback) {
+                        HStack {
+                            Spacer()
+                            if isSending {
+                                ProgressView()
+                                    .padding(.trailing, 6)
+                                Text("Versturen...")
+                                    .fontWeight(.bold)
+                            } else {
+                                Image(systemName: "paperplane.fill")
+                                Text("Verstuur feedback")
+                                    .fontWeight(.bold)
+                            }
+                            Spacer()
+                        }
+                    }
+                    .disabled(!canSubmit)
+                } footer: {
+                    Text("Wordt direct en anoniem (zonder e-mailadres) verzonden naar de GamesApp-server.")
+                }
+            }
+            .navigationTitle("Feedback geven")
+            .navigationBarTitleDisplayMode(.inline)
         }
-        .navigationTitle("Feedback geven")
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func sendFeedback() {
+        let trimmedMessage = String(message.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
+        guard !trimmedMessage.isEmpty else { return }
+
         HapticManager.shared.medium()
-        let subject = "[GamesApp Feedback] \(category)"
-        let encodedSubject = subject.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        let encodedBody = formattedBody.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        if let url = URL(string: "mailto:info@nntertainment.nl?subject=\(encodedSubject)&body=\(encodedBody)") {
-            openURL(url) { accepted in
-                if !accepted {
-                    showFallbackBox = true
+        isSending = true
+        errorMessage = nil
+
+        var payload: [String: Any] = [
+            "category": String(category.prefix(50)),
+            "rating": min(max(rating, 1), 5),
+            "message": trimmedMessage,
+            "platform": String("iOS \(UIDevice.current.systemVersion)".prefix(40)),
+            "appVersion": String(appVersion.prefix(32)),
+            "createdAt": Int64(Date().timeIntervalSince1970 * 1000),
+            "createdDate": ServerInboxClient.makeReadableDate(),
+            "status": "nieuw"
+        ]
+
+        let trimmedSender = String(senderName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
+        if !trimmedSender.isEmpty {
+            payload["senderName"] = trimmedSender
+        }
+
+        Task {
+            do {
+                try await ServerInboxClient.submit(collection: "feedback", payload: payload)
+                await MainActor.run {
+                    isSending = false
+                    HapticManager.shared.success()
+                    didSendSuccess = true
+                }
+            } catch {
+                await MainActor.run {
+                    isSending = false
+                    errorMessage = "Versturen mislukt. Controleer je internetverbinding en probeer het opnieuw."
                 }
             }
-        } else {
-            showFallbackBox = true
         }
     }
 }
