@@ -26,7 +26,7 @@ struct AppOnboardingView: View {
             title: "Welkom bij GamesApp!",
             subtitle: "Jouw digitale scoreteller en spelavond-assistent voor ruim 40 bord-, kaart- en dobbelspellen.",
             bullets: [
-                ("square.grid.2x2.fill", "Alle 43 spellen staan direct op het tabblad Spellen."),
+                ("square.grid.2x2.fill", "Alle 46 spellen staan direct op het tabblad Spellen."),
                 ("list.bullet", "Wissel rechtsboven tussen tegels en lijstweergave."),
                 ("line.3.horizontal.decrease.circle", "Sorteer op Populair, Toegevoegd of Alfabetisch (zonder lidwoorden).")
             ]

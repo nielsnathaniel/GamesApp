@@ -63,6 +63,9 @@ fun getGameLogoResId(gameType: GameType): Int? {
         GameType.KIPPEN_SCHIKKEN -> R.drawable.game_kippenschikken
         GameType.FLITS -> R.drawable.game_flits
         GameType.FLIP_7 -> R.drawable.game_flip7
+        GameType.JOKEREN -> R.drawable.game_jokeren
+        GameType.AMERIKAANS_JOKEREN -> R.drawable.game_amerikaansjokeren
+        GameType.SCHOPPENVROUWEN -> R.drawable.game_schoppenvrouwen
         else -> null
     }
 }
@@ -110,6 +113,9 @@ fun getGameLogoResIdByName(name: String): Int? {
         norm.contains("kippen") || norm.contains("schikken") -> R.drawable.game_kippenschikken
         norm.contains("flits") -> R.drawable.game_flits
         norm.contains("flip7") || norm.contains("flip") -> R.drawable.game_flip7
+        norm.contains("amerikaansjoker") -> R.drawable.game_amerikaansjokeren
+        norm.contains("joker") -> R.drawable.game_jokeren
+        norm.contains("schoppenvrouw") || norm.contains("hartenjag") -> R.drawable.game_schoppenvrouwen
         else -> null
     }
 }

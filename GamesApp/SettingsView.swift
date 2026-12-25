@@ -157,7 +157,7 @@ struct SettingsView: View {
                                     .font(.headline)
                                     .foregroundColor(.primary)
 
-                                Text("Alle 43 spellen overzichtelijk met zoekbalk")
+                                Text("Alle 46 spellen overzichtelijk met zoekbalk")
                                     .font(.caption)
                                     .foregroundColor(.secondary)
                             }
@@ -328,13 +328,13 @@ struct SettingsView: View {
                     HStack {
                         Text("Versie")
                         Spacer()
-                        Text("\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.5.0") (iOS 18+)")
+                        Text("\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.6.0") (iOS 18+)")
                             .foregroundColor(.secondary)
                     }
                     HStack {
                         Text("Ondersteunde Spellen")
                         Spacer()
-                        Text("43 spellen (+ 3 tools)")
+                        Text("46 spellen (+ 3 tools)")
                             .foregroundColor(.secondary)
                     }
                 }

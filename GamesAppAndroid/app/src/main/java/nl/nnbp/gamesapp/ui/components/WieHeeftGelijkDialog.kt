@@ -544,6 +544,27 @@ val AllDisputeFaqs: List<DisputeFaqItem> = listOf(
         verdict = "⚖️ BUST = 0 PT • ZONDER CIJFERS (BIJV. FREEZE) = WÉL!",
         answer = "Ga je Bust door een dubbel cijfer, dan scoor je 0 punten (ook modifiers vervallen). Stop je zonder bust (bijv. na Freeze) met alleen modifier-kaarten, dan tel je die modifier-punten wél mee!",
         isVerdictAllowed = null
+    ),
+    DisputeFaqItem(
+        gameName = "Jokeren",
+        question = "Wanneer tellen de strafpunten dubbel bij Jokeren?",
+        verdict = "⚖️ ALLEEN BIJ 'IN ÉÉN KEER UIT' (×2)",
+        answer = "Als een speler nog niets op tafel had liggen en in één enkele beurt al zijn kaarten kwijtspeelt, tellen de overgebleven strafpunten van alle andere spelers dubbel (×2).",
+        isVerdictAllowed = null
+    ),
+    DisputeFaqItem(
+        gameName = "Amerikaans Jokeren",
+        question = "Mag je al bijleggen bij andere spelers als je zelf het contract nog niet hebt uitgelegd?",
+        verdict = "❌ NEE! EERST EIGEN RONDE-OPDRACHT",
+        answer = "Bij Amerikaans Jokeren moet je eerst zelf het volledige contract van de huidige ronde (bijv. 1× drietal + 1× straat van 4) op tafel leggen voordat je mag bijleggen.",
+        isVerdictAllowed = false
+    ),
+    DisputeFaqItem(
+        gameName = "Schoppenvrouwen",
+        question = "Wat is het verschil tussen Schoppenvrouwen en Duizenden?",
+        verdict = "⚖️ SCHOPPENVROUWEN = STRAFPUNTEN ONTWIJKEN",
+        answer = "Bij Duizenden scoor je punten richting 1000. Bij Schoppenvrouwen (Hartenjagen) ontwijk je ♠V, ♥ en ♣B zodat je de laagste score houdt — behalve als je álle strafkaarten in één ronde haalt (Mars)!",
+        isVerdictAllowed = null
     )
 )
 

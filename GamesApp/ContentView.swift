@@ -93,7 +93,10 @@ struct ContentView: View {
         ("Weerwolven van Wakkerdam", "Weerwolven"),
         ("Kippen Schikken", "KippenSchikken"),
         ("Flits", "Flits"),
-        ("Flip 7", "Flip7")
+        ("Flip 7", "Flip7"),
+        ("Jokeren", "Jokeren"),
+        ("Amerikaans Jokeren", "AmerikaansJokeren"),
+        ("Schoppenvrouwen", "Schoppenvrouwen")
     ]
 
     let tools: [(name: String, asset: String, subtitle: String)] = [
@@ -810,6 +813,9 @@ struct ContentView: View {
         case "Kippen Schikken": return "bird.fill"
         case "Flits": return "bolt.fill"
         case "Flip 7": return "7.circle.fill"
+        case "Jokeren": return "suit.club.fill"
+        case "Amerikaans Jokeren": return "star.circle.fill"
+        case "Schoppenvrouwen": return "suit.spade.fill"
         case "Wie begint?": return "hand.tap.fill"
         default: return "gamecontroller.fill"
         }
@@ -857,6 +863,9 @@ struct ContentView: View {
         case "Kippen Schikken": return .orange
         case "Flits": return .purple
         case "Flip 7": return .teal
+        case "Jokeren": return .green
+        case "Amerikaans Jokeren": return .indigo
+        case "Schoppenvrouwen": return .purple
         case "Wie begint?": return .yellow
         default: return .green
         }
@@ -951,6 +960,12 @@ struct ContentView: View {
             FlitsSetupView()
         case "Flip 7":
             Flip7SetupView()
+        case "Jokeren":
+            JokerenSetupView()
+        case "Amerikaans Jokeren":
+            AmerikaansJokerenSetupView()
+        case "Schoppenvrouwen":
+            SchoppenvrouwenSetupView()
         case "Live Scorebord":
             LiveScoreboardHubView()
         case "Wie begint?":
@@ -1136,6 +1151,28 @@ struct ContentView: View {
             Flip7GameView(
                 spelers: session.playerNames,
                 doelScore: Int(session.stateData["doelScore"] ?? "200") ?? 200
+            )
+        case "Jokeren":
+            JokerenGameView(
+                spelers: session.playerNames,
+                endMode: JokerenEndMode(rawValue: session.stateData["endMode"] ?? "") ?? .limiet,
+                strafLimiet: Int(session.stateData["strafLimiet"] ?? "100") ?? 100,
+                doelRondes: Int(session.stateData["doelRondes"] ?? "7") ?? 7,
+                aasWaarde: Int(session.stateData["aasWaarde"] ?? "15") ?? 15,
+                jokerWaarde: Int(session.stateData["jokerWaarde"] ?? "25") ?? 25
+            )
+        case "Amerikaans Jokeren":
+            AmerikaansJokerenGameView(
+                spelers: session.playerNames,
+                variant: AmerikaansJokerenVariant(rawValue: session.stateData["variant"] ?? "") ?? .zevenRondes,
+                jokerWaarde: Int(session.stateData["jokerWaarde"] ?? "25") ?? 25
+            )
+        case "Schoppenvrouwen":
+            SchoppenvrouwenGameView(
+                spelers: session.playerNames,
+                variant: SchoppenvrouwenVariant(rawValue: session.stateData["variant"] ?? "") ?? .nederlands15,
+                gebruikLimiet: session.stateData["gebruikLimiet"] != "0",
+                strafLimiet: Int(session.stateData["strafLimiet"] ?? "50") ?? 50
             )
         default:
             destinationView(for: session.gameName)

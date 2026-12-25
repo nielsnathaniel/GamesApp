@@ -48,7 +48,7 @@ struct GameRulesKnowledgeView: View {
         "Alle", "Beverbende", "Balzakken", "Regenwormen", "Love Letter",
         "Ticket to Ride", "30 Seconds", "Cranium", "Qwixx", "Duizenden", "Pig Hole", "Jatten", "Keezen",
         "Bokken Schieten", "Saboteur", "Valse Motten", "Lama Cadabra", "Monopoly Deal", "5 Torens",
-        "Wizard", "Take 5!", "L.A.M.A.", "Clever", "Catan", "Wingspan", "Weerwolven", "Kippen Schikken", "Flits", "Flip 7"
+        "Wizard", "Take 5!", "L.A.M.A.", "Clever", "Catan", "Wingspan", "Weerwolven", "Kippen Schikken", "Flits", "Flip 7", "Jokeren", "Amerikaans Jokeren", "Schoppenvrouwen"
     ]
 
     private let disputes: [RuleDisputeItem] = [
@@ -467,6 +467,27 @@ struct GameRulesKnowledgeView: View {
             verdict: "Bij Bust = 0 pt • Zonder cijfers (bijv. Freeze) = wél punten!",
             verdictType: .rule,
             explanation: "Ga je Bust door een dubbel cijfer, dan verlies je alles en scoor je 0 punten (ook modifiers vervallen). Stop je vrijwillig of via Freeze met alleen modifiers (zonder bust), dan mag je die modifier-punten wél bijschrijven!"
+        ),
+        RuleDisputeItem(
+            game: "Jokeren",
+            question: "Wanneer tellen de strafpunten dubbel bij Jokeren?",
+            verdict: "Alleen bij 'in één keer uit' (Hand-rummy)!",
+            verdictType: .rule,
+            explanation: "Als een speler nog helemaal niets op tafel had liggen en in één enkele beurt al zijn kaarten kwijtspeelt, tellen de strafpunten van alle overige spelers dubbel (×2)."
+        ),
+        RuleDisputeItem(
+            game: "Amerikaans Jokeren",
+            question: "Mag je al bijleggen bij andere spelers als je zelf de ronde-opdracht nog niet hebt uitgelegd?",
+            verdict: "Nee! Eerst je eigen contract op tafel",
+            verdictType: .forbidden,
+            explanation: "Bij Amerikaans Jokeren moet je eerst volledig voldoen aan de opdracht van de huidige ronde (bijv. 1× drietal + 1× straat van 4) voordat je kaarten mag aanleggen bij anderen."
+        ),
+        RuleDisputeItem(
+            game: "Schoppenvrouwen",
+            question: "Wat is het verschil tussen Schoppenvrouwen en Duizenden?",
+            verdict: "Schoppenvrouwen = strafpunten ontwijken (laagste wint)!",
+            verdictType: .rule,
+            explanation: "Bij Duizenden verzamel je combinaties om als eerste 1000 punten te halen. Schoppenvrouwen (Hartenjagen) is een slagenspel waarbij je juist ♠V, ♥ en (in NL) ♣B wilt vermijden — behalve als je ze állemaal haalt (Mars)!"
         )
     ]
 

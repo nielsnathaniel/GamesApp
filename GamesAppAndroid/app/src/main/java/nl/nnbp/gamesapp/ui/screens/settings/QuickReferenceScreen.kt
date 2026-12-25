@@ -245,6 +245,39 @@ private val quickReferenceEntries: List<QuickReferenceEntry> = listOf(
         )
     ),
     QuickReferenceEntry(
+        title = "Jokeren",
+        players = "2–6 spelers",
+        scoreType = "Laagste strafscore wint",
+        rules = listOf(
+            "Leg combinaties op tafel: setjes (3 of 4 gelijke waarden) of straatjes (3+ opeenvolgende kaarten van dezelfde kleur).",
+            "Wie als eerste al zijn kaarten kwijt is scoort 0 strafpunten.",
+            "Overgebleven handkaarten: 2 t/m 10 = eigen waarde, Boer/Vrouw/Heer = 10 pt, Aas = 15 pt (of 10/11 pt), Joker = 25 pt (of 50 pt).",
+            "In één keer uit (zonder eerder te hebben uitgelegd): strafpunten van alle overige spelers tellen dubbel (×2)!"
+        )
+    ),
+    QuickReferenceEntry(
+        title = "Amerikaans Jokeren",
+        players = "2–8 spelers",
+        scoreType = "Laagste strafscore wint",
+        rules = listOf(
+            "Speel 7 (of 10) vaste rondes met oplopende opdrachten (contracten): van 2× drietal tot 3× straat van 4.",
+            "Je mag pas bijleggen op tafel zodra je zelf het volledige contract van die ronde hebt uitgelegd.",
+            "Overgebleven handkaarten: 3–9 = 5 pt, 10/B/V/H = 10 pt, Aas = 15 pt, 2 (wild) = 20 pt, Joker = 25 of 50 pt.",
+            "Na alle rondes wint de speler met de laagste totaalscore."
+        )
+    ),
+    QuickReferenceEntry(
+        title = "Schoppenvrouwen",
+        players = "3–6 spelers (meestal 4)",
+        scoreType = "Laagste strafscore wint",
+        rules = listOf(
+            "Anders dan Duizenden is Schoppenvrouwen (Hartenjagen / Hearts) een slagenspel waarbij je strafpunten moet ontwijken!",
+            "Nederlandse variant (32 kaarten, 15 pt/ronde): elke ♥ = 1 pt (8×), Schoppen Vrouw (♠V) = 5 pt, Klaver Boer (♣B) = 2 pt.",
+            "52-kaarten / Hearts variant (26 pt/ronde): elke ♥ = 1 pt (13×), Schoppen Vrouw (♠V) = 13 pt.",
+            "Mars halen (Shoot the Moon): haalt 1 speler álle strafpunten in een ronde? Dan scoort die speler 0 en krijgen alle anderen +15 (of +26) pt!"
+        )
+    ),
+    QuickReferenceEntry(
         title = "Flits",
         players = "3–6 spelers",
         scoreType = "Eerste bij 3 punten wint",

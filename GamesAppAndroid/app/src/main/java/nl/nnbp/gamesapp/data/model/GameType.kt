@@ -395,6 +395,33 @@ enum class GameType(
         maxPlayers = 12,
         description = "Push-your-luck kaartspel met cijfers 0–12, ×2 & bonuskaarten — eerste bij 200 punten wint!",
         iconName = "style"
+    ),
+    JOKEREN(
+        id = "Jokeren",
+        displayName = "Jokeren",
+        isLowestScoreWins = true,
+        minPlayers = 2,
+        maxPlayers = 6,
+        description = "Klassiek Nederlands kaartspel met setjes, straatjes, jokers & ×2 in één keer uit!",
+        iconName = "style"
+    ),
+    AMERIKAANS_JOKEREN(
+        id = "Amerikaans Jokeren",
+        displayName = "Amerikaans Jokeren",
+        isLowestScoreWins = true,
+        minPlayers = 2,
+        maxPlayers = 8,
+        description = "Contract-jokeren met 7 of 10 vaste ronde-opdrachten — laagste strafscore wint!",
+        iconName = "star"
+    ),
+    SCHOPPENVROUWEN(
+        id = "Schoppenvrouwen",
+        displayName = "Schoppenvrouwen",
+        isLowestScoreWins = true,
+        minPlayers = 3,
+        maxPlayers = 6,
+        description = "Slagenspel (Hartenjagen): ontwijk ♠V, ♥ en ♣B of haal een Mars — laagste score wint!",
+        iconName = "style"
     );
 
     companion object {

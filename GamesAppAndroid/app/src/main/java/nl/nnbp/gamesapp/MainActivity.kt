@@ -46,6 +46,9 @@ import nl.nnbp.gamesapp.ui.screens.games.nineninenine.NineNineNineBoardGameScree
 import nl.nnbp.gamesapp.ui.screens.games.nineninenine.KippenSchikkenScreen
 import nl.nnbp.gamesapp.ui.screens.games.nineninenine.FlitsScreen
 import nl.nnbp.gamesapp.ui.screens.games.flip7.Flip7Screen
+import nl.nnbp.gamesapp.ui.screens.games.classiccards.JokerenScreen
+import nl.nnbp.gamesapp.ui.screens.games.classiccards.AmerikaansJokerenScreen
+import nl.nnbp.gamesapp.ui.screens.games.classiccards.SchoppenvrouwenScreen
 import nl.nnbp.gamesapp.ui.screens.settings.CloudSyncScreen
 import nl.nnbp.gamesapp.ui.screens.settings.GegevensbeheerScreen
 import nl.nnbp.gamesapp.ui.screens.settings.KippenAITrainerScreen
@@ -270,6 +273,12 @@ fun GamesAppMainShell() {
                         FlitsScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                     GameType.FLIP_7 ->
                         Flip7Screen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
+                    GameType.JOKEREN ->
+                        JokerenScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
+                    GameType.AMERIKAANS_JOKEREN ->
+                        AmerikaansJokerenScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
+                    GameType.SCHOPPENVROUWEN ->
+                        SchoppenvrouwenScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                 }
             }
         }

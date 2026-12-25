@@ -605,7 +605,7 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Versie 1.5.0 • ${GameType.entries.size} spellen (+ 3 tools)\nGamesApp is een onafhankelijke scoreteller van NNtertainment en is op geen enkele manier verbonden met de makers of uitgevers van de spellen.",
+                        text = "Versie 1.6.0 • ${GameType.entries.size} spellen (+ 3 tools)\nGamesApp is een onafhankelijke scoreteller van NNtertainment en is op geen enkele manier verbonden met de makers of uitgevers van de spellen.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                     )

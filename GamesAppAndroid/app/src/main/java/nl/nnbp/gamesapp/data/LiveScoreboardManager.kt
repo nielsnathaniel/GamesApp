@@ -114,7 +114,8 @@ class LiveScoreboardManager private constructor(private val context: Context) {
             val lower = gameName.lowercase(Locale.getDefault())
             val lowestGames = listOf(
                 "beverbende", "take 5", "l.a.m.a", "valse motten",
-                "lama cadabra", "balzakken", "pig hole", "bokken schieten"
+                "lama cadabra", "balzakken", "pig hole", "bokken schieten",
+                "jokeren", "schoppenvrouwen", "schoppen vrouwen"
             )
             return lowestGames.any { lower.contains(it) }
         }
