@@ -32,6 +32,7 @@ import nl.nnbp.gamesapp.data.model.GameType
 import nl.nnbp.gamesapp.data.model.Player
 import nl.nnbp.gamesapp.ui.components.GameLogoImage
 import nl.nnbp.gamesapp.ui.components.GameLogoImageByName
+import nl.nnbp.gamesapp.ui.components.GameRequestDialog
 import nl.nnbp.gamesapp.ui.components.LiveScoreboardHubDialog
 import nl.nnbp.gamesapp.ui.components.StartspelerKiezerDialog
 import nl.nnbp.gamesapp.ui.components.TafelschikkingDialog
@@ -65,6 +66,8 @@ fun GamesOverviewScreen(
     var showTafelschikkingDialog by remember { mutableStateOf(false) }
     var showStartspelerDialog by remember { mutableStateOf(false) }
     var showLiveScoreboardDialog by remember { mutableStateOf(false) }
+    var showGameRequestDialog by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     val savedPlayerNames by scoreManager.savedPlayerNames.collectAsState()
 
     val sortedGames = remember(sortOption, playedGames) {
@@ -84,6 +87,30 @@ fun GamesOverviewScreen(
             }
         }
     }
+
+    val filteredGames = remember(sortedGames, searchQuery) {
+        val q = searchQuery.trim()
+        if (q.isEmpty()) {
+            sortedGames
+        } else {
+            val normQ = q.lowercase().replace(" ", "").replace(".", "").replace("-", "")
+            sortedGames.filter { game ->
+                val name = game.displayName
+                val normName = name.lowercase().replace(" ", "").replace(".", "").replace("-", "")
+                name.contains(q, ignoreCase = true) ||
+                    game.description.contains(q, ignoreCase = true) ||
+                    normName.contains(normQ) ||
+                    (normQ.contains("crokinole") && normName.contains("crockinole")) ||
+                    (normQ.contains("hartenjag") && normName.contains("schoppenvrouwen"))
+            }
+        }
+    }
+
+    val qTrimmed = searchQuery.trim()
+    val showLiveTool = qTrimmed.isEmpty() || "live scorebord 2e telefoon scherm deler starter".contains(qTrimmed, ignoreCase = true)
+    val showStartspelerTool = qTrimmed.isEmpty() || "wie begint startspeler kiezer willekeurig".contains(qTrimmed, ignoreCase = true)
+    val showTafelschikkingTool = qTrimmed.isEmpty() || "tafelschikking tafel wie zit waar".contains(qTrimmed, ignoreCase = true)
+    val showAnyTool = showLiveTool || showStartspelerTool || showTafelschikkingTool
 
     Scaffold(
         topBar = {
@@ -258,7 +285,65 @@ fun GamesOverviewScreen(
                 }
             }
 
-            if (!isListView) {
+            // Zoekbalk voor spellen en tools
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Zoek een spel of tool...") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Zoeken") },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "Zoekterm wissen")
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+
+            if (filteredGames.isEmpty() && !showAnyTool) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.SearchOff,
+                        contentDescription = null,
+                        tint = Color.Gray,
+                        modifier = Modifier.size(48.dp)
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "Geen spel gevonden voor \"$searchQuery\"",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Probeer een andere zoekterm of vraag dit spel direct aan!",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.Gray
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = { searchQuery = "" }) {
+                            Text("Wis zoekterm")
+                        }
+                        Button(onClick = { showGameRequestDialog = true }) {
+                            Icon(Icons.Default.AddComment, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Spel aanvragen")
+                        }
+                    }
+                }
+            } else if (!isListView) {
                 // Normale tegelweergave (2 kolommen) + Tools onderaan als 2 brede tegels (breedte van 2 tegels naast elkaar)
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
@@ -267,7 +352,7 @@ fun GamesOverviewScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(sortedGames) { game ->
+                    items(filteredGames) { game ->
                         val playCount = playedGames.count { scoreManager.matchesGameName(it.gameName, game.displayName) }
                         GameGridCard(
                             game = game,
@@ -276,40 +361,47 @@ fun GamesOverviewScreen(
                         )
                     }
 
-                    // Tools kopje onderaan (altijd volle breedte)
-                    item(span = { GridItemSpan(2) }) {
-                        ToolsSectionHeader(modifier = Modifier.padding(top = 8.dp))
-                    }
+                    if (showAnyTool) {
+                        // Tools kopje onderaan (altijd volle breedte)
+                        item(span = { GridItemSpan(2) }) {
+                            ToolsSectionHeader(modifier = Modifier.padding(top = 8.dp))
+                        }
 
-                    // Brede tool-tegels onder elkaar
-                    item(span = { GridItemSpan(2) }) {
-                        ToolWideCard(
-                            emoji = "📡",
-                            title = "Live Scorebord",
-                            subtitle = "Koppel 2e telefoon voor live stand, deler & starter",
-                            badgeColor = PrimaryBlue,
-                            onClick = { showLiveScoreboardDialog = true }
-                        )
-                    }
+                        if (showLiveTool) {
+                            item(span = { GridItemSpan(2) }) {
+                                ToolWideCard(
+                                    emoji = "📡",
+                                    title = "Live Scorebord",
+                                    subtitle = "Koppel 2e telefoon voor live stand, deler & starter",
+                                    badgeColor = PrimaryBlue,
+                                    onClick = { showLiveScoreboardDialog = true }
+                                )
+                            }
+                        }
 
-                    item(span = { GridItemSpan(2) }) {
-                        ToolWideCard(
-                            emoji = "👆",
-                            title = "Wie begint?",
-                            subtitle = "Bepaal willekeurig de startspeler",
-                            badgeColor = AccentOrange,
-                            onClick = { showStartspelerDialog = true }
-                        )
-                    }
+                        if (showStartspelerTool) {
+                            item(span = { GridItemSpan(2) }) {
+                                ToolWideCard(
+                                    emoji = "👆",
+                                    title = "Wie begint?",
+                                    subtitle = "Bepaal willekeurig de startspeler",
+                                    badgeColor = AccentOrange,
+                                    onClick = { showStartspelerDialog = true }
+                                )
+                            }
+                        }
 
-                    item(span = { GridItemSpan(2) }) {
-                        ToolWideCard(
-                            emoji = "🎲",
-                            title = "Tafelschikking",
-                            subtitle = "Wie zit waar? Draai & bepaal startspeler",
-                            badgeColor = SuccessGreen,
-                            onClick = { showTafelschikkingDialog = true }
-                        )
+                        if (showTafelschikkingTool) {
+                            item(span = { GridItemSpan(2) }) {
+                                ToolWideCard(
+                                    emoji = "🎲",
+                                    title = "Tafelschikking",
+                                    subtitle = "Wie zit waar? Draai & bepaal startspeler",
+                                    badgeColor = SuccessGreen,
+                                    onClick = { showTafelschikkingDialog = true }
+                                )
+                            }
+                        }
                     }
                 }
             } else {
@@ -319,7 +411,7 @@ fun GamesOverviewScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    lazyListItems(sortedGames) { game ->
+                    lazyListItems(filteredGames) { game ->
                         val playCount = playedGames.count { scoreManager.matchesGameName(it.gameName, game.displayName) }
                         GameListCard(
                             game = game,
@@ -328,38 +420,46 @@ fun GamesOverviewScreen(
                         )
                     }
 
-                    item {
-                        ToolsSectionHeader(modifier = Modifier.padding(top = 10.dp))
-                    }
+                    if (showAnyTool) {
+                        item {
+                            ToolsSectionHeader(modifier = Modifier.padding(top = 10.dp))
+                        }
 
-                    item {
-                        ToolListCard(
-                            emoji = "📡",
-                            title = "Live Scorebord",
-                            subtitle = "Koppel 2e telefoon voor live stand, deler & starter",
-                            badgeColor = PrimaryBlue,
-                            onClick = { showLiveScoreboardDialog = true }
-                        )
-                    }
+                        if (showLiveTool) {
+                            item {
+                                ToolListCard(
+                                    emoji = "📡",
+                                    title = "Live Scorebord",
+                                    subtitle = "Koppel 2e telefoon voor live stand, deler & starter",
+                                    badgeColor = PrimaryBlue,
+                                    onClick = { showLiveScoreboardDialog = true }
+                                )
+                            }
+                        }
 
-                    item {
-                        ToolListCard(
-                            emoji = "👆",
-                            title = "Wie begint?",
-                            subtitle = "Bepaal willekeurig de startspeler",
-                            badgeColor = AccentOrange,
-                            onClick = { showStartspelerDialog = true }
-                        )
-                    }
+                        if (showStartspelerTool) {
+                            item {
+                                ToolListCard(
+                                    emoji = "👆",
+                                    title = "Wie begint?",
+                                    subtitle = "Bepaal willekeurig de startspeler",
+                                    badgeColor = AccentOrange,
+                                    onClick = { showStartspelerDialog = true }
+                                )
+                            }
+                        }
 
-                    item {
-                        ToolListCard(
-                            emoji = "🎲",
-                            title = "Tafelschikking",
-                            subtitle = "Wie zit waar? Draai & bepaal startspeler",
-                            badgeColor = SuccessGreen,
-                            onClick = { showTafelschikkingDialog = true }
-                        )
+                        if (showTafelschikkingTool) {
+                            item {
+                                ToolListCard(
+                                    emoji = "🎲",
+                                    title = "Tafelschikking",
+                                    subtitle = "Wie zit waar? Draai & bepaal startspeler",
+                                    badgeColor = SuccessGreen,
+                                    onClick = { showTafelschikkingDialog = true }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -406,6 +506,12 @@ fun GamesOverviewScreen(
     if (showLiveScoreboardDialog) {
         LiveScoreboardHubDialog(
             onDismiss = { showLiveScoreboardDialog = false }
+        )
+    }
+
+    if (showGameRequestDialog) {
+        GameRequestDialog(
+            onDismiss = { showGameRequestDialog = false }
         )
     }
 
