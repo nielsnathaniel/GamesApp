@@ -333,10 +333,15 @@ internal fun KippenHokScannerDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
     ) {
         Scaffold(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .systemBarsPadding(),
             topBar = {
                 TopAppBar(
                     title = { Text("Kippenhok: $playerName", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
@@ -351,11 +356,51 @@ internal fun KippenHokScannerDialog(
                         }
                     }
                 )
+            },
+            bottomBar = {
+                Surface(
+                    tonalElevation = 4.dp,
+                    shadowElevation = 8.dp,
+                    color = MaterialTheme.colorScheme.surface
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                val bmp = referenceBitmap
+                                if (bmp != null && learnFromThisPhoto && filledCount > 0) {
+                                    val snapshot = cells.toList()
+                                    val bounds = currentBounds()
+                                    coroutineScope.launch(Dispatchers.Default) {
+                                        offlineAI.learnFromGrid(bmp, snapshot, rows, cols, bounds)
+                                    }
+                                }
+                                onApplyScore(evaluation.breakdown)
+                                onDismiss()
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen)
+                        ) {
+                            Icon(Icons.Default.CheckCircle, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Score overnemen (${evaluation.breakdown.total} pt)", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
         ) { padding ->
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(14.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // 1. Foto-referentie sectie (100% offline, geen externe server)
@@ -689,31 +734,6 @@ internal fun KippenHokScannerDialog(
                                 if (netSick < 0) Color.Red else SuccessGreen
                             )
                         }
-                    }
-                }
-
-                // 5. Overnemen knop (leert ook direct van de foto als vinkje aan staat!)
-                item {
-                    Button(
-                        onClick = {
-                            val bmp = referenceBitmap
-                            if (bmp != null && learnFromThisPhoto && filledCount > 0) {
-                                val snapshot = cells.toList()
-                                val bounds = currentBounds()
-                                coroutineScope.launch(Dispatchers.Default) {
-                                    offlineAI.learnFromGrid(bmp, snapshot, rows, cols, bounds)
-                                }
-                            }
-                            onApplyScore(evaluation.breakdown)
-                            onDismiss()
-                        },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen)
-                    ) {
-                        Icon(Icons.Default.CheckCircle, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Score overnemen (${evaluation.breakdown.total} pt)", fontWeight = FontWeight.Bold)
                     }
                 }
             }
