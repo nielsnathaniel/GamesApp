@@ -119,7 +119,12 @@ class ScoreManager private constructor(private val context: Context) {
         if (raw != null) {
             return try {
                 val list = json.decodeFromString<List<String>>(raw)
-                sortPlayersByPopularity(list)
+                val cleaned = list.map { it.trim() }.filter { it.isNotEmpty() && !isTeamOrCompositeName(it) }
+                val sorted = sortPlayersByPopularity(cleaned)
+                if (cleaned.size != list.size) {
+                    prefs.edit().putString(playersKey, json.encodeToString(sorted)).apply()
+                }
+                sorted
             } catch (e: Exception) {
                 emptyList()
             }
@@ -129,18 +134,18 @@ class ScoreManager private constructor(private val context: Context) {
         gamesSource.forEach { game ->
             game.scores.forEach {
                 val tr = it.playerName.trim()
-                if (tr.isNotEmpty()) namesSet.add(tr)
+                if (tr.isNotEmpty() && !isTeamOrCompositeName(tr)) namesSet.add(tr)
             }
             game.teams?.forEach { team ->
                 team.playerNames.forEach {
                     val tr = it.trim()
-                    if (tr.isNotEmpty()) namesSet.add(tr)
+                    if (tr.isNotEmpty() && !isTeamOrCompositeName(tr)) namesSet.add(tr)
                 }
             }
         }
         scoresSource.forEach {
             val tr = it.playerName.trim()
-            if (tr.isNotEmpty()) namesSet.add(tr)
+            if (tr.isNotEmpty() && !isTeamOrCompositeName(tr)) namesSet.add(tr)
         }
 
         val sorted = sortPlayersByPopularity(namesSet.toList())
@@ -150,7 +155,7 @@ class ScoreManager private constructor(private val context: Context) {
 
     fun savePlayerName(name: String) {
         val trimmed = name.trim()
-        if (trimmed.isEmpty()) return
+        if (trimmed.isEmpty() || isTeamOrCompositeName(trimmed)) return
 
         val current = _savedPlayerNames.value.toMutableList()
         if (current.none { it.equals(trimmed, ignoreCase = true) }) {
@@ -164,7 +169,15 @@ class ScoreManager private constructor(private val context: Context) {
     }
 
     private fun persistPlayerNames(names: List<String>) {
-        val sorted = sortPlayersByPopularity(names)
+        val unique = mutableListOf<String>()
+        for (raw in names) {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty() || isTeamOrCompositeName(trimmed)) continue
+            if (unique.none { it.equals(trimmed, ignoreCase = true) }) {
+                unique.add(trimmed)
+            }
+        }
+        val sorted = sortPlayersByPopularity(unique)
         try {
             prefs.edit().putString(playersKey, json.encodeToString(sorted)).apply()
             _savedPlayerNames.value = sorted
@@ -192,7 +205,12 @@ class ScoreManager private constructor(private val context: Context) {
     fun fetchTafelschikking(): List<String> {
         val raw = prefs.getString(tafelschikkingKey, null) ?: return emptyList()
         return try {
-            json.decodeFromString<List<String>>(raw)
+            val list = json.decodeFromString<List<String>>(raw)
+            val cleaned = list.map { it.trim() }.filter { it.isNotEmpty() && !isTeamOrCompositeName(it) }
+            if (cleaned.size != list.size) {
+                prefs.edit().putString(tafelschikkingKey, json.encodeToString(cleaned)).apply()
+            }
+            cleaned
         } catch (e: Exception) {
             emptyList()
         }
@@ -470,9 +488,19 @@ class ScoreManager private constructor(private val context: Context) {
         val defaults = setOf(
             "de breinen", "de bollebozen", "de genieën", "de creatievelingen",
             "team 1", "team 2", "team 3", "team 4",
-            "team wit", "team zwart", "team oranje", "team blauw", "team groen", "team paars", "team rood"
+            "team wit", "team zwart", "team oranje", "team blauw", "team groen", "team paars", "team rood", "team geel",
+            "piraten", "muiters"
         )
         return defaults.contains(trimmed)
+    }
+
+    private fun isTeamOrCompositeName(name: String): Boolean {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty() || isDefaultTeamName(trimmed)) return true
+        val lower = trimmed.lowercase()
+        if (lower.contains(" & ") || lower.contains(" vs ") || lower.contains(" + ")) return true
+        if (lower.contains("(") && lower.contains(")")) return true
+        return false
     }
 
     // MARK: - Verwijderen

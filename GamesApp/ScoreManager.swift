@@ -398,15 +398,32 @@ class ScoreManager: ObservableObject {
 
     func fetchPlayerNames() -> [String] {
         if let data = UserDefaults.standard.stringArray(forKey: playersKey) {
-            return sortPlayersByPopularity(data)
+            let cleaned = data
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty && !Self.isTeamOrCompositeName($0) }
+            let sorted = sortPlayersByPopularity(cleaned)
+            if cleaned.count != data.count {
+                UserDefaults.standard.set(sorted, forKey: playersKey)
+            }
+            return sorted
         }
 
         // Alleen bij allereerste keer (geen UserDefaults key): migreer vanuit bestaande potjes & scores
         var namesSet = Set<String>()
         for game in playedGames {
+            if let teams = game.teams, !teams.isEmpty {
+                for t in teams {
+                    for p in t.playerNames {
+                        let trimmed = p.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !trimmed.isEmpty && !Self.isTeamOrCompositeName(trimmed) {
+                            namesSet.insert(trimmed)
+                        }
+                    }
+                }
+            }
             for s in game.scores {
                 let trimmed = s.playerName.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty {
+                if !trimmed.isEmpty && !Self.isTeamOrCompositeName(trimmed) {
                     namesSet.insert(trimmed)
                 }
             }
@@ -414,7 +431,7 @@ class ScoreManager: ObservableObject {
 
         for score in scores {
             let trimmed = score.playerName.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
+            if !trimmed.isEmpty && !Self.isTeamOrCompositeName(trimmed) {
                 namesSet.insert(trimmed)
             }
         }
@@ -426,7 +443,7 @@ class ScoreManager: ObservableObject {
 
     func savePlayerName(_ name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty, !Self.isTeamOrCompositeName(trimmed) else { return }
 
         var current = fetchPlayerNames()
         if !current.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) {
@@ -448,7 +465,15 @@ class ScoreManager: ObservableObject {
     }
 
     private func persistPlayerNames(_ names: [String]) {
-        let sorted = sortPlayersByPopularity(names)
+        var unique: [String] = []
+        for raw in names {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, !Self.isTeamOrCompositeName(trimmed) else { continue }
+            if !unique.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+                unique.append(trimmed)
+            }
+        }
+        let sorted = sortPlayersByPopularity(unique)
         UserDefaults.standard.set(sorted, forKey: playersKey)
         self.savedPlayerNames = sorted
         DataBackupManager.shared.scheduleAutoSyncToiCloud()
@@ -457,13 +482,20 @@ class ScoreManager: ObservableObject {
     // MARK: - Tafelschikking (Stoelvolgorde rondom de tafel)
 
     func fetchTafelschikking() -> [String] {
-        return UserDefaults.standard.stringArray(forKey: tafelschikkingKey) ?? []
+        let raw = UserDefaults.standard.stringArray(forKey: tafelschikkingKey) ?? []
+        let cleaned = raw
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && !Self.isTeamOrCompositeName($0) }
+        if cleaned.count != raw.count {
+            UserDefaults.standard.set(cleaned, forKey: tafelschikkingKey)
+        }
+        return cleaned
     }
 
     func saveTafelschikking(_ players: [String]) {
         let cleaned = players
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
+            .filter { !$0.isEmpty && !Self.isTeamOrCompositeName($0) }
         UserDefaults.standard.set(cleaned, forKey: tafelschikkingKey)
         DispatchQueue.main.async {
             self.savedTafelschikking = cleaned
@@ -692,9 +724,22 @@ class ScoreManager: ObservableObject {
         let defaults: Set<String> = [
             "de breinen", "de bollebozen", "de genieën", "de creatievelingen",
             "team 1", "team 2", "team 3", "team 4",
-            "team wit", "team zwart", "team oranje", "team blauw", "team groen", "team paars", "team rood"
+            "team wit", "team zwart", "team oranje", "team blauw", "team groen", "team paars", "team rood", "team geel",
+            "piraten", "muiters"
         ]
         return defaults.contains(trimmed)
+    }
+
+    /// Herkent teamnamen en samengestelde team-labels (zoals "Team Rood", "Niels & Lisa", "Team Rood (Niels, Lisa)")
+    /// zodat deze nooit als losse speler tussen de opgeslagen spelers komen te staan.
+    static func isTeamOrCompositeName(_ name: String) -> Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return true }
+        if isDefaultTeamName(trimmed) { return true }
+        let lower = trimmed.lowercased()
+        if lower.contains(" & ") || lower.contains(" vs ") || lower.contains(" + ") { return true }
+        if lower.contains("(") && lower.contains(")") { return true }
+        return false
     }
 
     static func effectiveTeamDisplayName(teamName: String, playerNames: [String]) -> String {
