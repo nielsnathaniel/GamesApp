@@ -148,6 +148,8 @@ fun RegenwormenScreen(
     var selectedAssignPlayerIndex by remember { mutableIntStateOf(0) }
     var turnHistory by remember { mutableStateOf(mutableListOf<RegenwormenTurnRecord>()) }
     var showHistoryDialog by remember { mutableStateOf(false) }
+    var showMoveStonesDialog by remember { mutableStateOf(false) }
+    var selectedMoveStone by remember { mutableStateOf<Int?>(null) }
     var showMissedRollConfirm by remember { mutableStateOf(false) }
     var pendingTransfer by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) } // stone, from, to
     var statusFeedback by remember { mutableStateOf<String?>(null) }
@@ -346,6 +348,9 @@ fun RegenwormenScreen(
                 },
                 actions = {
                     if (isGameStarted) {
+                        IconButton(onClick = { selectedMoveStone = null; showMoveStonesDialog = true }) {
+                            Icon(Icons.Default.SwapHoriz, contentDescription = "Stenen verplaatsen", tint = AccentOrange)
+                        }
                         IconButton(onClick = { showHistoryDialog = true }) {
                             Icon(Icons.Default.History, contentDescription = "Historie", tint = AccentOrange)
                         }
@@ -1172,6 +1177,21 @@ fun RegenwormenScreen(
                     }
                 }
 
+                // Stenen verplaatsen / herstellen knop
+                OutlinedButton(
+                    onClick = { selectedMoveStone = null; showMoveStonesDialog = true },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentOrange),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, AccentOrange.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Foutje gemaakt? Stenen verplaatsen", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
                 // Afrondknop
                 Button(
                     onClick = {
@@ -1529,6 +1549,199 @@ fun RegenwormenScreen(
                 TextButton(onClick = { pendingTransfer = null }) {
                     Text("Annuleren")
                 }
+            }
+        )
+    }
+
+    // Stenen handmatig verplaatsen / herstellen dialog
+    if (showMoveStonesDialog) {
+        fun moveStoneManually(stone: Int, targetType: String, targetPlayerIdx: Int = -1) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            val wasOnTable = tableStones.contains(stone)
+            val dierHere = specialistOn(stone)
+
+            tableStones = tableStones.filter { it != stone }.toMutableList()
+            flippedStones = flippedStones.filter { it != stone }.toMutableSet()
+            playerStacks = playerStacks.map { st -> st.filter { it != stone }.toMutableList() }.toMutableList()
+
+            when (targetType) {
+                "bbq" -> {
+                    val list = tableStones.toMutableList()
+                    list.add(stone)
+                    list.sort()
+                    tableStones = list
+                    statusFeedback = "Steen $stone teruggezet op de barbecue"
+                }
+                "flipped" -> {
+                    val set = flippedStones.toMutableSet()
+                    set.add(stone)
+                    flippedStones = set
+                    statusFeedback = "Steen $stone omgedraaid (uit het spel)"
+                }
+                "player" -> {
+                    if (targetPlayerIdx in playerStacks.indices) {
+                        val updated = playerStacks.map { it.toMutableList() }.toMutableList()
+                        updated[targetPlayerIdx].add(stone)
+                        playerStacks = updated
+                        statusFeedback = "Steen $stone verplaatst naar ${selectedPlayerNames[targetPlayerIdx]} (bovenop)"
+                    }
+                }
+            }
+
+            if (wasOnTable && targetType != "bbq" && dierHere != null) {
+                val stones = specialistOnStone.toMutableMap()
+                stones.remove(dierHere.id)
+                specialistOnStone = stones
+                placeSpecialistOnLowestFreeStone(dierHere.id)
+            }
+            selectedMoveStone = null
+            saveDraft()
+        }
+
+        AlertDialog(
+            onDismissRequest = { selectedMoveStone = null; showMoveStonesDialog = false },
+            title = { Text("Stenen verplaatsen / herstellen", fontWeight = FontWeight.Bold) },
+            text = {
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 440.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        if (selectedMoveStone != null) {
+                            Surface(shape = RoundedCornerShape(10.dp), color = AccentOrange) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Steen $selectedMoveStone opgepakt — kies doel!", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    TextButton(onClick = { selectedMoveStone = null }, contentPadding = PaddingValues(0.dp)) {
+                                        Text("Annuleer", color = Color.White, fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                        } else {
+                            Text("Tik een steen aan om hem op te pakken en tik daarna op Barbecue, een Speler (bovenop) of Omgedraaid.", fontSize = 12.sp, color = Color.Gray)
+                        }
+                    }
+
+                    // Barbecue zone
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("🔥 Barbecue (${tableStones.size})", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AccentOrange)
+                                if (selectedMoveStone != null && !tableStones.contains(selectedMoveStone!!)) {
+                                    Button(
+                                        onClick = { moveStoneManually(selectedMoveStone!!, "bbq") },
+                                        colors = ButtonDefaults.buttonColors(containerColor = AccentOrange),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                                    ) { Text("Zet hier", fontSize = 11.sp) }
+                                }
+                            }
+                            tableStones.chunked(5).forEach { row ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    row.forEach { st ->
+                                        val isSel = selectedMoveStone == st
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(if (isSel) AccentOrange else AccentOrange.copy(alpha = 0.14f))
+                                                .clickable { selectedMoveStone = if (isSel) null else st }
+                                                .padding(vertical = 6.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("$st", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface)
+                                        }
+                                    }
+                                    if (row.size < 5) repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
+                                }
+                            }
+                        }
+                    }
+
+                    // Spelers zones
+                    itemsIndexed(selectedPlayerNames) { pIdx, pName ->
+                        val pStack = playerStacks.getOrNull(pIdx) ?: emptyList()
+                        val pCol = playerPalette[pIdx % playerPalette.size]
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("$pName (${calculateWormsFor(pIdx)} 🪱)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = pCol)
+                                if (selectedMoveStone != null) {
+                                    Button(
+                                        onClick = { moveStoneManually(selectedMoveStone!!, "player", pIdx) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = pCol),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                                    ) { Text("Bovenop", fontSize = 11.sp) }
+                                }
+                            }
+                            if (pStack.isEmpty()) {
+                                Text("Geen stenen", fontSize = 11.sp, color = Color.Gray)
+                            } else {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    itemsIndexed(pStack) { idxInStack, st ->
+                                        val isSel = selectedMoveStone == st
+                                        val isTop = idxInStack == pStack.lastIndex
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(if (isSel) AccentOrange else pCol.copy(alpha = 0.18f))
+                                                .border(if (isTop) 1.5.dp else 0.dp, if (isTop) pCol else Color.Transparent, RoundedCornerShape(8.dp))
+                                                .clickable { selectedMoveStone = if (isSel) null else st }
+                                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(if (isTop) "$st ↑" else "$st", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Omgedraaide stenen zone
+                    item {
+                        val sortedFlipped = flippedStones.sorted()
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("🔄 Omgedraaid (${sortedFlipped.size})", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = WarningRed)
+                                if (selectedMoveStone != null && !flippedStones.contains(selectedMoveStone!!)) {
+                                    Button(
+                                        onClick = { moveStoneManually(selectedMoveStone!!, "flipped") },
+                                        colors = ButtonDefaults.buttonColors(containerColor = WarningRed),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                                    ) { Text("Draai om", fontSize = 11.sp) }
+                                }
+                            }
+                            if (sortedFlipped.isEmpty()) {
+                                Text("Geen omgedraaide stenen", fontSize = 11.sp, color = Color.Gray)
+                            } else {
+                                sortedFlipped.chunked(5).forEach { row ->
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        row.forEach { st ->
+                                            val isSel = selectedMoveStone == st
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(if (isSel) AccentOrange else WarningRed.copy(alpha = 0.14f))
+                                                    .clickable { selectedMoveStone = if (isSel) null else st }
+                                                    .padding(vertical = 6.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text("$st", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = if (isSel) Color.White else WarningRed)
+                                            }
+                                        }
+                                        if (row.size < 5) repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedMoveStone = null; showMoveStonesDialog = false }) { Text("Klaar", fontWeight = FontWeight.Bold) }
             }
         )
     }

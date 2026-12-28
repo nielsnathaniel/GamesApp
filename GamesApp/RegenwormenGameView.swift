@@ -103,6 +103,9 @@ struct RegenwormenGameView: View {
 
     // Dialogen en sheets
     @State private var toonGeschiedenisSheet: Bool = false
+    @State private var showMoveStonesSheet: Bool = false
+    @State private var selectedMoveStone: Int? = nil
+    @State private var dropHighlightTarget: String? = nil
     @State private var restoreTargetEntry: RegenwormenTurnSnapshot? = nil
     @State private var showRestoreDialog: Bool = false
     @State private var showConfirmMisluktDialog: Bool = false
@@ -287,122 +290,46 @@ struct RegenwormenGameView: View {
     // MARK: - Body
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                // Tab Switcher (Eindstand, Beurt Invoer, Scoreverloop Grafiek)
-                Picker("Weergave", selection: $geselecteerdeTab) {
-                    ForEach(RegenwormenViewTab.allCases) { tab in
-                        Label(tab.rawValue, systemImage: tab.icon).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-
-                // Live Spanning & Inhaalslag Indicator
-                let wormPairs = spelers.indices.map { (name: spelers[$0].name, score: totaleWormen(voor: $0)) }
-                if wormPairs.contains(where: { $0.score > 0 }) {
-                    LiveGameLeadIndicatorView(playerScores: wormPairs, isLowestScoreWins: false)
-                        .padding(.horizontal)
-                }
-
-                // Laatste actie / feedback snackbar
-                if let melding = laatsteMelding {
-                    HStack(spacing: 8) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(.green)
-                            .font(.caption)
-                        Text(melding)
-                            .font(.caption)
-                            .fontWeight(.medium)
-                            .foregroundColor(.primary)
-                        Spacer()
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(Color(UIColor.secondarySystemGroupedBackground))
-                    .cornerRadius(10)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10)
-                            .stroke(Color.green.opacity(0.3), lineWidth: 1)
-                    )
-                    .padding(.horizontal)
-                    .transition(.opacity)
-                }
-
-                // Huidige weergave
-                switch geselecteerdeTab {
-                case .beurtInvoer:
-                    beurtInvoerView
-                case .eindstand:
-                    eindstandStenenView
-                }
-
-                // Optionele Uitbreiding: Raaf-fiches (+1 worm) & 5 Specialisten
-                if gebruikUitbreiding {
-                    regenwormenUitbreidingSection
-                }
-
-                Spacer(minLength: 16)
-
-                // Spel afronden knop
-                finishButton
-            }
-            .padding(.vertical)
-        }
-        .scrollContentBackground(.hidden)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if geselecteerdeTab == .beurtInvoer {
-                activePlayerStickyHeader
-            }
-        }
-        .background(
-            ZStack {
-                Color(UIColor.systemGroupedBackground)
-                    .ignoresSafeArea()
-
+        mainScrollContent
+            .scrollContentBackground(.hidden)
+            .safeAreaInset(edge: .top, spacing: 0) {
                 if geselecteerdeTab == .beurtInvoer {
-                    LinearGradient(
-                        colors: [
-                            actieveKleur.opacity(0.25),
-                            actieveKleur.opacity(0.14),
-                            actieveKleur.opacity(0.04),
-                            Color(UIColor.systemGroupedBackground)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .ignoresSafeArea()
-                    .animation(.easeInOut(duration: 0.35), value: actieveSpelerIndex)
-                } else {
-                    LinearGradient(
-                        colors: [
-                            Color.orange.opacity(0.14),
-                            Color.orange.opacity(0.03),
-                            Color(UIColor.systemGroupedBackground)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .ignoresSafeArea()
+                    activePlayerStickyHeader
                 }
             }
-        )
-        .navigationTitle(geselecteerdeTab == .beurtInvoer ? "Regenwormen • \(actieveSpeler.name)" : "Regenwormen")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button(action: {
-                    HapticManager.shared.light()
-                    toonGeschiedenisSheet = true
-                }) {
-                    Image(systemName: "clock.arrow.circlepath")
-                        .foregroundColor(.orange)
+            .background(backgroundLayer)
+            .navigationTitle(geselecteerdeTab == .beurtInvoer ? "Regenwormen • \(actieveSpeler.name)" : "Regenwormen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    HStack(spacing: 12) {
+                        Button(action: {
+                            HapticManager.shared.light()
+                            selectedMoveStone = nil
+                            showMoveStonesSheet = true
+                        }) {
+                            Image(systemName: "arrow.left.arrow.right.circle")
+                                .foregroundColor(.orange)
+                        }
+                        .accessibilityLabel("Stenen verplaatsen")
+
+                        Button(action: {
+                            HapticManager.shared.light()
+                            toonGeschiedenisSheet = true
+                        }) {
+                            Image(systemName: "clock.arrow.circlepath")
+                                .foregroundColor(.orange)
+                        }
+                        .accessibilityLabel("Beurtengeschiedenis")
+                    }
                 }
             }
-        }
-        .sheet(isPresented: $toonGeschiedenisSheet) {
-            geschiedenisSheetView
-        }
+            .sheet(isPresented: $toonGeschiedenisSheet) {
+                geschiedenisSheetView
+            }
+            .sheet(isPresented: $showMoveStonesSheet) {
+                stenenVerplaatsenSheetView
+            }
         .confirmationDialog(
             "Steen overdragen?",
             isPresented: $showTransferDialog,
@@ -2126,6 +2053,438 @@ struct RegenwormenGameView: View {
             .shadow(color: Color.green.opacity(0.3), radius: 5, x: 0, y: 3)
         }
         .padding(.horizontal)
+    }
+
+    // MARK: - Stenen Verslepen / Handmatig Verplaatsen (Foutje herstellen)
+
+    private enum StoneMoveTarget {
+        case barbecue
+        case flipped
+        case player(Int)
+    }
+
+    private func verplaatsSteenHandmatig(_ steen: Int, naar doel: StoneMoveTarget) {
+        HapticManager.shared.medium()
+        let dierOpSteen = specialistOpSteen(steen)
+
+        // 1. Verwijder steen van huidige plek (barbecue, omgedraaid of spelerstapel)
+        let wasOpBarbecue = tafelStenen.contains(steen)
+        tafelStenen.removeAll { $0 == steen }
+        omgedraaideStenen.remove(steen)
+        for i in spelerStapels.indices {
+            spelerStapels[i].removeAll { $0 == steen }
+        }
+
+        // 2. Plaats op nieuwe plek
+        switch doel {
+        case .barbecue:
+            tafelStenen.append(steen)
+            tafelStenen.sort()
+            laatsteMelding = "Steen \(steen) teruggezet op de barbecue"
+        case .flipped:
+            omgedraaideStenen.insert(steen)
+            laatsteMelding = "Steen \(steen) omgedraaid (uit het spel)"
+        case .player(let idx):
+            guard spelerStapels.indices.contains(idx) else { return }
+            spelerStapels[idx].append(steen)
+            laatsteMelding = "Steen \(steen) verplaatst naar \(spelers[idx].name) (bovenop)"
+        }
+
+        // 3. Als er een dier op deze steen op de barbecue stond en de steen is van tafel gehaald: schuif dier door!
+        if wasOpBarbecue, case .barbecue = doel {
+            // Blijft op de barbecue, dier blijft er gewoon op staan
+        } else if wasOpBarbecue, let dier = dierOpSteen {
+            specialistOnStone.removeValue(forKey: dier.id)
+            _ = plaatsSpecialistOpLaagsteVrijeSteen(dier.id)
+        }
+
+        selectedMoveStone = nil
+        syncLastSnapshotSpecialists()
+        saveDraft()
+    }
+
+    private var stenenVerplaatsenSheetView: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    // Instructie + geselecteerde steen banner
+                    if let sel = selectedMoveStone {
+                        HStack(spacing: 10) {
+                            Text("Steen \(sel) opgepakt")
+                                .font(.subheadline.bold())
+                                .foregroundColor(.white)
+                            Spacer()
+                            Button("Annuleer") {
+                                selectedMoveStone = nil
+                            }
+                            .font(.caption.bold())
+                            .foregroundColor(.white.opacity(0.9))
+                        }
+                        .padding(12)
+                        .background(Color.orange)
+                        .cornerRadius(12)
+                        .padding(.horizontal)
+                    } else {
+                        HStack(spacing: 8) {
+                            Image(systemName: "hand.draw.fill").foregroundColor(.orange)
+                            Text("Sleep een steen naar een andere plek (of tik een steen aan en tik op het doel).")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(UIColor.secondarySystemGroupedBackground))
+                        .cornerRadius(12)
+                        .padding(.horizontal)
+                    }
+
+                    // ZONE 1: Barbecue (open op tafel)
+                    moveBarbecueZone
+
+                    // ZONE 2: Spelerstapels
+                    ForEach(spelers.indices, id: \.self) { pIdx in
+                        movePlayerZone(pIdx: pIdx)
+                    }
+
+                    // ZONE 3: Omgedraaide stenen (uit het spel)
+                    moveFlippedZone
+                }
+                .padding(.vertical)
+            }
+            .background(Color(UIColor.systemGroupedBackground))
+            .navigationTitle("Stenen verplaatsen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Klaar") {
+                        selectedMoveStone = nil
+                        showMoveStonesSheet = false
+                    }
+                    .fontWeight(.bold)
+                }
+            }
+        }
+    }
+
+    private var moveBarbecueZone: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("Barbecue (open op tafel • \(tafelStenen.count))", systemImage: "flame.fill")
+                    .font(.headline)
+                    .foregroundColor(.orange)
+                Spacer()
+                if let sel = selectedMoveStone, !tafelStenen.contains(sel) {
+                    Button("Zet hier neer") {
+                        verplaatsSteenHandmatig(sel, naar: .barbecue)
+                    }
+                    .font(.caption.bold())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.orange)
+                    .foregroundColor(.white)
+                    .clipShape(Capsule())
+                }
+            }
+
+            if tafelStenen.isEmpty {
+                Text("Sleep een steen hierheen om hem open op tafel te leggen")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
+                    ForEach(tafelStenen, id: \.self) { steen in
+                        draggableStoneChip(steen: steen, tint: .orange, isTopOfStack: false)
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(dropHighlightTarget == "bbq" ? Color.orange.opacity(0.2) : Color(UIColor.secondarySystemGroupedBackground))
+        .cornerRadius(14)
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(dropHighlightTarget == "bbq" ? Color.orange : Color.orange.opacity(0.3), lineWidth: dropHighlightTarget == "bbq" ? 2.5 : 1)
+        )
+        .padding(.horizontal)
+        .dropDestination(for: String.self) { items, _ in
+            guard let raw = items.first, let num = Int(raw) else { return false }
+            verplaatsSteenHandmatig(num, naar: .barbecue)
+            return true
+        } isTargeted: { targeted in
+            dropHighlightTarget = targeted ? "bbq" : (dropHighlightTarget == "bbq" ? nil : dropHighlightTarget)
+        }
+    }
+
+    private func movePlayerZone(pIdx: Int) -> some View {
+        let stapel = spelerStapels[pIdx]
+        let pColor = kleur(voor: pIdx)
+        let zoneKey = "player_\(pIdx)"
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Circle().fill(pColor).frame(width: 10, height: 10)
+                Text(spelers[pIdx].name).font(.headline)
+                Text("(\(totaleWormen(voor: pIdx)) 🪱)")
+                    .font(.caption.bold())
+                    .foregroundColor(pColor)
+                Spacer()
+                if let sel = selectedMoveStone {
+                    Button(stapel.last == sel ? "Staat bovenop" : "Zet bovenop") {
+                        verplaatsSteenHandmatig(sel, naar: .player(pIdx))
+                    }
+                    .font(.caption.bold())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(pColor)
+                    .foregroundColor(.white)
+                    .clipShape(Capsule())
+                }
+            }
+
+            if stapel.isEmpty {
+                Text("Geen stenen — sleep een steen hierheen")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 40)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Array(stapel.enumerated()), id: \.offset) { offset, steen in
+                            let isTop = offset == stapel.count - 1
+                            draggableStoneChip(steen: steen, tint: pColor, isTopOfStack: isTop)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                Text("Rechts = bovenste steen (zichtbaar voor stelen)")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .padding(12)
+        .background(dropHighlightTarget == zoneKey ? pColor.opacity(0.2) : Color(UIColor.secondarySystemGroupedBackground))
+        .cornerRadius(14)
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(dropHighlightTarget == zoneKey ? pColor : pColor.opacity(0.35), lineWidth: dropHighlightTarget == zoneKey ? 2.5 : 1)
+        )
+        .padding(.horizontal)
+        .dropDestination(for: String.self) { items, _ in
+            guard let raw = items.first, let num = Int(raw) else { return false }
+            verplaatsSteenHandmatig(num, naar: .player(pIdx))
+            return true
+        } isTargeted: { targeted in
+            dropHighlightTarget = targeted ? zoneKey : (dropHighlightTarget == zoneKey ? nil : dropHighlightTarget)
+        }
+    }
+
+    private var moveFlippedZone: some View {
+        let sortedFlipped = Array(omgedraaideStenen).sorted()
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("Omgedraaid (uit het spel • \(sortedFlipped.count))", systemImage: "arrow.uturn.down.circle.fill")
+                    .font(.headline)
+                    .foregroundColor(.red)
+                Spacer()
+                if let sel = selectedMoveStone, !omgedraaideStenen.contains(sel) {
+                    Button("Draai om") {
+                        verplaatsSteenHandmatig(sel, naar: .flipped)
+                    }
+                    .font(.caption.bold())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.red)
+                    .foregroundColor(.white)
+                    .clipShape(Capsule())
+                }
+            }
+
+            if sortedFlipped.isEmpty {
+                Text("Sleep een steen hierheen om hem om te draaien (uit het spel)")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 40)
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
+                    ForEach(sortedFlipped, id: \.self) { steen in
+                        draggableStoneChip(steen: steen, tint: .red, isTopOfStack: false)
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(dropHighlightTarget == "flipped" ? Color.red.opacity(0.18) : Color(UIColor.secondarySystemGroupedBackground))
+        .cornerRadius(14)
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(dropHighlightTarget == "flipped" ? Color.red : Color.red.opacity(0.3), lineWidth: dropHighlightTarget == "flipped" ? 2.5 : 1)
+        )
+        .padding(.horizontal)
+        .dropDestination(for: String.self) { items, _ in
+            guard let raw = items.first, let num = Int(raw) else { return false }
+            verplaatsSteenHandmatig(num, naar: .flipped)
+            return true
+        } isTargeted: { targeted in
+            dropHighlightTarget = targeted ? "flipped" : (dropHighlightTarget == "flipped" ? nil : dropHighlightTarget)
+        }
+    }
+
+    private func draggableStoneChip(steen: Int, tint: Color, isTopOfStack: Bool) -> some View {
+        let isSelected = selectedMoveStone == steen
+        let spec = specialistOpSteen(steen)
+        return VStack(spacing: 2) {
+            Text("\(steen)")
+                .font(.headline.bold())
+                .foregroundColor(isSelected ? .white : .primary)
+            Text(spec != nil ? spec!.emoji : String(repeating: "🪱", count: wormen(voor: steen)))
+                .font(.system(size: 9))
+            if isTopOfStack {
+                Text("TOP")
+                    .font(.system(size: 7, weight: .black))
+                    .foregroundColor(isSelected ? .white : tint)
+            }
+        }
+        .frame(minWidth: 50)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 7)
+        .background(isSelected ? Color.orange : tint.opacity(0.14))
+        .cornerRadius(10)
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(isSelected ? Color.orange : tint.opacity(0.45), lineWidth: isSelected ? 2.5 : 1)
+        )
+        .onTapGesture {
+            HapticManager.shared.light()
+            selectedMoveStone = (selectedMoveStone == steen) ? nil : steen
+        }
+        .draggable("\(steen)")
+    }
+
+    private var mainScrollContent: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                // Tab Switcher (Eindstand, Beurt Invoer)
+                Picker("Weergave", selection: $geselecteerdeTab) {
+                    ForEach(RegenwormenViewTab.allCases) { tab in
+                        Label(tab.rawValue, systemImage: tab.icon).tag(tab)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+
+                // Live Spanning & Inhaalslag Indicator
+                let wormPairs = spelers.indices.map { (name: spelers[$0].name, score: totaleWormen(voor: $0)) }
+                if wormPairs.contains(where: { $0.score > 0 }) {
+                    LiveGameLeadIndicatorView(playerScores: wormPairs, isLowestScoreWins: false)
+                        .padding(.horizontal)
+                }
+
+                // Laatste actie / feedback snackbar
+                if let melding = laatsteMelding {
+                    feedbackBanner(melding)
+                }
+
+                // Huidige weergave
+                switch geselecteerdeTab {
+                case .beurtInvoer:
+                    beurtInvoerView
+                case .eindstand:
+                    eindstandStenenView
+                }
+
+                // Optionele Uitbreiding: Raaf-fiches (+1 worm) & 5 Specialisten
+                if gebruikUitbreiding {
+                    regenwormenUitbreidingSection
+                }
+
+                Spacer(minLength: 16)
+
+                moveStonesButton
+
+                finishButton
+            }
+            .padding(.vertical)
+        }
+    }
+
+    private func feedbackBanner(_ melding: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundColor(.green)
+                .font(.caption)
+            Text(melding)
+                .font(.caption)
+                .fontWeight(.medium)
+                .foregroundColor(.primary)
+            Spacer()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Color(UIColor.secondarySystemGroupedBackground))
+        .cornerRadius(10)
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(Color.green.opacity(0.3), lineWidth: 1)
+        )
+        .padding(.horizontal)
+        .transition(.opacity)
+    }
+
+    private var moveStonesButton: some View {
+        Button(action: {
+            HapticManager.shared.light()
+            selectedMoveStone = nil
+            showMoveStonesSheet = true
+        }) {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.left.arrow.right.circle.fill")
+                Text("Foutje gemaakt? Stenen verslepen / herstellen")
+                    .font(.subheadline.bold())
+            }
+            .foregroundColor(.orange)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(Color.orange.opacity(0.12))
+            .cornerRadius(12)
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(Color.orange.opacity(0.35), lineWidth: 1)
+            )
+        }
+        .padding(.horizontal)
+    }
+
+    private var backgroundLayer: some View {
+        ZStack {
+            Color(UIColor.systemGroupedBackground)
+                .ignoresSafeArea()
+
+            if geselecteerdeTab == .beurtInvoer {
+                LinearGradient(
+                    colors: [
+                        actieveKleur.opacity(0.25),
+                        actieveKleur.opacity(0.14),
+                        actieveKleur.opacity(0.04),
+                        Color(UIColor.systemGroupedBackground)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
+                .animation(.easeInOut(duration: 0.35), value: actieveSpelerIndex)
+            } else {
+                LinearGradient(
+                    colors: [
+                        Color.orange.opacity(0.14),
+                        Color.orange.opacity(0.03),
+                        Color(UIColor.systemGroupedBackground)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
+            }
+        }
     }
 
     // MARK: - Geschiedenis & Herstel Sheet
