@@ -64,17 +64,26 @@ fun getStoneWorms(stone: Int): Int = when (stone) {
 private data class RegenwormenSpecialist(
     val id: String,
     val emoji: String,
+    val shortName: String,
     val name: String,
     val startStone: Int,
     val power: String
 )
 
 private val regenwormenSpecialists = listOf(
-    RegenwormenSpecialist("worm", "🪱", "Ingeblikte worm", 11, "Telt als +1 worm (5 pt)"),
-    RegenwormenSpecialist("kloek", "🐔", "Kloek", 21, "Blokkeert diefstal"),
-    RegenwormenSpecialist("raaf", "🐦‍⬛", "Raaf", 23, "Geeft +1 wormfiche"),
-    RegenwormenSpecialist("wezel", "🦡", "Wezel", 25, "1× hergooien per beurt"),
-    RegenwormenSpecialist("goud", "🎲", "Gouden steen", 27, "Gooi met 9 dobbelstenen")
+    RegenwormenSpecialist("worm", "🪱", "Blik", "Ingeblikte worm", 11, "Telt als worm (5 pt) zonder gegooide worm"),
+    RegenwormenSpecialist("kloek", "🐔", "Kloek", "Kloek", 21, "Beschermt bovenste steen bij stelen & mislukt"),
+    RegenwormenSpecialist("raaf", "🐦‍⬛", "Raaf", "Raaf", 23, "Geeft +1 🪱 fiche & vliegt naar vrije steen"),
+    RegenwormenSpecialist("wezel", "🦡", "Wezel", "Wezel", 25, "1× per beurt alle stenen hergooien"),
+    RegenwormenSpecialist("goud", "🎲", "Goud", "Gouden steen", 27, "Extra 9e dobbelsteen (3× worm, 3× 1)")
+)
+
+private fun defaultSpecialistStones(): Map<String, Int> = mapOf(
+    "worm" to 11,
+    "kloek" to 21,
+    "raaf" to 23,
+    "wezel" to 25,
+    "goud" to 27
 )
 
 data class RegenwormenTurnRecord(
@@ -131,6 +140,9 @@ fun RegenwormenScreen(
     var playerStacks by remember { mutableStateOf(mutableListOf<MutableList<Int>>()) }
     var raafFiches by remember { mutableStateOf(mutableListOf<Int>()) }
     var specialistOwners by remember { mutableStateOf(mapOf<String, Int>()) }
+    var specialistOnStone by remember { mutableStateOf(mapOf<String, Int>()) }
+    var showRaafMoveDialog by remember { mutableStateOf(false) }
+    var raafMoverName by remember { mutableStateOf("") }
     var selectedAssignPlayerIndex by remember { mutableIntStateOf(0) }
     var turnHistory by remember { mutableStateOf(mutableListOf<RegenwormenTurnRecord>()) }
     var showHistoryDialog by remember { mutableStateOf(false) }
@@ -148,6 +160,57 @@ fun RegenwormenScreen(
         return stoneWorms + extraFiches
     }
 
+    fun specialistOn(stone: Int): RegenwormenSpecialist? {
+        if (!useExpansion) return null
+        return regenwormenSpecialists.firstOrNull { specialistOnStone[it.id] == stone }
+    }
+
+    fun specialistOwnedBy(playerIdx: Int): RegenwormenSpecialist? {
+        if (!useExpansion) return null
+        return regenwormenSpecialists.firstOrNull { it.id != "raaf" && specialistOwners[it.id] == playerIdx }
+    }
+
+    fun hasKloek(playerIdx: Int): Boolean = useExpansion && specialistOwners["kloek"] == playerIdx
+
+    fun freeBarbecueStones(excludingId: String? = null): List<Int> {
+        val occupied = specialistOnStone.filterKeys { it != excludingId }.values.toSet()
+        val free = tableStones.filter { it !in occupied }.sorted()
+        return if (free.isEmpty()) tableStones.sorted() else free
+    }
+
+    fun placeSpecialistOnLowestFreeStone(id: String): Int? {
+        val owners = specialistOwners.toMutableMap()
+        owners.remove(id)
+        specialistOwners = owners
+        val stones = specialistOnStone.toMutableMap()
+        val target = freeBarbecueStones(excludingId = id).firstOrNull()
+        if (target != null) {
+            stones[id] = target
+        } else {
+            stones.remove(id)
+        }
+        specialistOnStone = stones
+        return target
+    }
+
+    fun giveSpecialistToPlayer(id: String, playerIdx: Int): String? {
+        val stones = specialistOnStone.toMutableMap()
+        stones.remove(id)
+        specialistOnStone = stones
+        var extraMsg: String? = null
+        val currentSpec = specialistOwnedBy(playerIdx)
+        if (currentSpec != null && currentSpec.id != id) {
+            val backStone = placeSpecialistOnLowestFreeStone(currentSpec.id)
+            if (backStone != null) {
+                extraMsg = "${currentSpec.emoji} ${currentSpec.name} terug op $backStone"
+            }
+        }
+        val owners = specialistOwners.toMutableMap()
+        owners[id] = playerIdx
+        specialistOwners = owners
+        return extraMsg
+    }
+
     fun saveDraft() {
         if (selectedPlayerNames.isEmpty() || !isGameStarted) return
         val scoreSummary = selectedPlayerNames.indices.joinToString(", ") { "${selectedPlayerNames[it]}:${calculateWormsFor(it)}" }
@@ -161,6 +224,7 @@ fun RegenwormenScreen(
         state["flippedStones"] = flippedStones.joinToString(",")
         state["raafFiches"] = raafFiches.joinToString(",")
         state["specialistOwners"] = specialistOwners.entries.joinToString(";") { "${it.key}:${it.value}" }
+        state["specialistOnStone"] = specialistOnStone.entries.joinToString(";") { "${it.key}:${it.value}" }
         for (i in selectedPlayerNames.indices) {
             state["stack_$i"] = (playerStacks.getOrNull(i) ?: emptyList()).joinToString(",")
         }
@@ -203,6 +267,14 @@ fun RegenwormenScreen(
                 }
             }
             specialistOwners = specMap
+            val stoneMap = mutableMapOf<String, Int>()
+            session.stateData["specialistOnStone"]?.split(";")?.forEach { entry ->
+                val parts = entry.split(":")
+                if (parts.size == 2) {
+                    parts[1].toIntOrNull()?.let { st -> stoneMap[parts[0]] = st }
+                }
+            }
+            specialistOnStone = if (stoneMap.isNotEmpty()) stoneMap else if (useExpansion) defaultSpecialistStones() else emptyMap()
             val restoredStacks = mutableListOf<MutableList<Int>>()
             for (i in selectedPlayerNames.indices) {
                 val st = session.stateData["stack_$i"] ?: ""
@@ -453,6 +525,7 @@ fun RegenwormenScreen(
                                 playerStacks = selectedPlayerNames.indices.map { mutableListOf<Int>() }.toMutableList()
                                 raafFiches = MutableList(selectedPlayerNames.size) { 0 }
                                 specialistOwners = emptyMap()
+                                specialistOnStone = if (useExpansion) defaultSpecialistStones() else emptyMap()
                                 activePlayerIndex = (0 until selectedPlayerNames.size).random()
                                 turnNumber = 1
                                 turnHistory.clear()
@@ -589,6 +662,23 @@ fun RegenwormenScreen(
                                         Column {
                                             Text("AAN DE BEURT • BEURT $turnNumber", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = activeColor)
                                             Text(activePlayerName, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                            val activeSpec = specialistOwnedBy(activePlayerIndex)
+                                            val activeFiches = raafFiches.getOrNull(activePlayerIndex) ?: 0
+                                            if (useExpansion && (activeSpec != null || activeFiches > 0)) {
+                                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    if (activeSpec != null) {
+                                                        Text(
+                                                            "${activeSpec.emoji} ${activeSpec.name}",
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = if (activeSpec.id == "kloek") PrimaryBlue else AccentOrange
+                                                        )
+                                                    }
+                                                    if (activeFiches > 0) {
+                                                        Text("+$activeFiches 🪱 fiche", fontSize = 11.sp, color = Color.Gray)
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
 
@@ -624,37 +714,77 @@ fun RegenwormenScreen(
                                         ) {
                                             rowStones.forEach { stone ->
                                                 val worms = getStoneWorms(stone)
+                                                val specHere = specialistOn(stone)
+                                                val borderColor = if (specHere != null) Color(0xFF8E24AA) else AccentOrange
                                                 Box(
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .clip(RoundedCornerShape(10.dp))
-                                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                                        .border(1.dp, AccentOrange.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                                                        .background(if (specHere != null) Color(0xFF8E24AA).copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant)
+                                                        .border(if (specHere != null) 1.5.dp else 1.dp, borderColor.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
                                                         .clickable {
                                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                            // Pak steen van tafel
+                                                            val dier = specialistOn(stone)
                                                             tableStones.remove(stone)
                                                             playerStacks[activePlayerIndex].add(stone)
+                                                            var desc = "$activePlayerName pakt steen $stone ($worms 🪱)"
+                                                            if (dier != null) {
+                                                                if (dier.id == "raaf") {
+                                                                    val used = raafFiches.sum()
+                                                                    if (used < 7) {
+                                                                        val list = raafFiches.toMutableList()
+                                                                        while (list.size <= activePlayerIndex) list.add(0)
+                                                                        list[activePlayerIndex] = list[activePlayerIndex] + 1
+                                                                        raafFiches = list
+                                                                        desc += " + 🐦‍⬛ Raaf (+1 🪱)"
+                                                                    } else {
+                                                                        desc += " + 🐦‍⬛ Raaf (7 fiches op)"
+                                                                    }
+                                                                    val newSt = placeSpecialistOnLowestFreeStone("raaf")
+                                                                    if (newSt != null) {
+                                                                        desc += " → Raaf op $newSt"
+                                                                        if (freeBarbecueStones("raaf").size > 1) {
+                                                                            raafMoverName = activePlayerName
+                                                                            showRaafMoveDialog = true
+                                                                        }
+                                                                    }
+                                                                } else {
+                                                                    val oldMsg = giveSpecialistToPlayer(dier.id, activePlayerIndex)
+                                                                    desc += " + ${dier.emoji} ${dier.name}"
+                                                                    if (oldMsg != null) desc += " ($oldMsg)"
+                                                                }
+                                                            }
                                                             turnHistory.add(
                                                                 RegenwormenTurnRecord(
                                                                     turn = turnNumber,
                                                                     player = activePlayerName,
-                                                                    description = "$activePlayerName pakt steen $stone ($worms 🪱)",
+                                                                    description = desc,
                                                                     tableStones = tableStones.toList(),
                                                                     playerStacks = playerStacks.map { it.toList() }
                                                                 )
                                                             )
-                                                            statusFeedback = "$activePlayerName pakt steen $stone!"
+                                                            statusFeedback = desc
                                                             activePlayerIndex = (activePlayerIndex + 1) % selectedPlayerNames.size
                                                             turnNumber++
                                                             saveDraft()
                                                         }
-                                                        .padding(vertical = 8.dp),
+                                                        .padding(vertical = 7.dp, horizontal = 2.dp),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                                         Text("$stone", fontWeight = FontWeight.Black, fontSize = 16.sp)
                                                         Text("🪱".repeat(worms), fontSize = 10.sp)
+                                                        if (specHere != null) {
+                                                            Text(
+                                                                "${specHere.emoji} ${specHere.shortName}",
+                                                                fontSize = 9.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = Color(0xFF8E24AA),
+                                                                maxLines = 1
+                                                            )
+                                                        } else if (useExpansion && (stone == 11 || stone == 13)) {
+                                                            Text("Exact!", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = AccentOrange)
+                                                        }
                                                     }
                                                 }
                                             }
@@ -666,6 +796,27 @@ fun RegenwormenScreen(
                                             }
                                         }
                                     }
+                                }
+                            }
+                            if (useExpansion) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                val usedF = raafFiches.sum()
+                                OutlinedButton(
+                                    onClick = {
+                                        if (usedF < 7) {
+                                            val list = raafFiches.toMutableList()
+                                            while (list.size <= activePlayerIndex) list.add(0)
+                                            list[activePlayerIndex] = list[activePlayerIndex] + 1
+                                            raafFiches = list
+                                            statusFeedback = "$activePlayerName krijgt +1 🪱 fiche (dubbel 1)!"
+                                            saveDraft()
+                                        }
+                                    },
+                                    enabled = usedF < 7,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text("🎲🎲 Dubbel 1 → +1 🪱 Fiche voor $activePlayerName (${7 - usedF} over)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -680,6 +831,8 @@ fun RegenwormenScreen(
                                     val otherStack = playerStacks.getOrNull(otherIdx) ?: emptyList()
                                     val topStone = otherStack.lastOrNull()
                                     val otherColor = playerPalette[otherIdx % playerPalette.size]
+                                    val otherSpec = specialistOwnedBy(otherIdx)
+                                    val protectedByKloek = hasKloek(otherIdx)
 
                                     Card(
                                         modifier = Modifier.fillMaxWidth(),
@@ -691,43 +844,97 @@ fun RegenwormenScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                                                 Box(
                                                     modifier = Modifier.size(10.dp).clip(CircleShape).background(otherColor)
                                                 )
                                                 Spacer(modifier = Modifier.width(8.dp))
                                                 Column {
-                                                    Text(otherName, fontWeight = FontWeight.SemiBold)
-                                                    Text("${otherStack.size} stenen in stapel", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                        Text(otherName, fontWeight = FontWeight.SemiBold)
+                                                        if (otherSpec != null) {
+                                                            Text(
+                                                                "${otherSpec.emoji} ${otherSpec.shortName}",
+                                                                fontSize = 10.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = if (otherSpec.id == "kloek") PrimaryBlue else AccentOrange
+                                                            )
+                                                        }
+                                                    }
+                                                    Text(
+                                                        "${otherStack.size} stenen${if (protectedByKloek) " • 🐔 beschermd" else ""}",
+                                                        fontSize = 11.sp,
+                                                        color = if (protectedByKloek) PrimaryBlue else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                                    )
                                                 }
                                             }
 
                                             if (topStone != null) {
                                                 val worms = getStoneWorms(topStone)
-                                                Button(
-                                                    onClick = {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                        playerStacks[otherIdx].removeAt(playerStacks[otherIdx].lastIndex)
-                                                        playerStacks[activePlayerIndex].add(topStone)
-                                                        turnHistory.add(
-                                                            RegenwormenTurnRecord(
-                                                                turn = turnNumber,
-                                                                player = activePlayerName,
-                                                                description = "$activePlayerName steelt steen $topStone ($worms 🪱) van $otherName",
-                                                                tableStones = tableStones.toList(),
-                                                                playerStacks = playerStacks.map { it.toList() }
-                                                            )
+                                                val nonStealable = useExpansion && (topStone == 11 || topStone == 13)
+                                                if (nonStealable) {
+                                                    Surface(shape = RoundedCornerShape(8.dp), color = Color.Gray.copy(alpha = 0.16f)) {
+                                                        Text(
+                                                            "🔒 $topStone (veilig)",
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = Color.Gray,
+                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                                         )
-                                                        statusFeedback = "$activePlayerName steelt steen $topStone van $otherName!"
-                                                        activePlayerIndex = (activePlayerIndex + 1) % selectedPlayerNames.size
-                                                        turnNumber++
-                                                        saveDraft()
-                                                    },
-                                                    colors = ButtonDefaults.buttonColors(containerColor = AccentOrange.copy(alpha = 0.85f)),
-                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                                    shape = RoundedCornerShape(8.dp)
-                                                ) {
-                                                    Text("Steel $topStone ($worms 🪱)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                    }
+                                                } else if (protectedByKloek) {
+                                                    Button(
+                                                        onClick = {
+                                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                            val oldMsg = giveSpecialistToPlayer("kloek", activePlayerIndex)
+                                                            var desc = "🐔 $activePlayerName pakt de Kloek af van $otherName (steen $topStone blijft veilig!)"
+                                                            if (oldMsg != null) desc += " ($oldMsg)"
+                                                            turnHistory.add(
+                                                                RegenwormenTurnRecord(
+                                                                    turn = turnNumber,
+                                                                    player = activePlayerName,
+                                                                    description = desc,
+                                                                    tableStones = tableStones.toList(),
+                                                                    playerStacks = playerStacks.map { it.toList() }
+                                                                )
+                                                            )
+                                                            statusFeedback = desc
+                                                            activePlayerIndex = (activePlayerIndex + 1) % selectedPlayerNames.size
+                                                            turnNumber++
+                                                            saveDraft()
+                                                        },
+                                                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                        shape = RoundedCornerShape(8.dp)
+                                                    ) {
+                                                        Text("🐔 Pak Kloek ($topStone veilig)", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                    }
+                                                } else {
+                                                    Button(
+                                                        onClick = {
+                                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                            playerStacks[otherIdx].removeAt(playerStacks[otherIdx].lastIndex)
+                                                            playerStacks[activePlayerIndex].add(topStone)
+                                                            turnHistory.add(
+                                                                RegenwormenTurnRecord(
+                                                                    turn = turnNumber,
+                                                                    player = activePlayerName,
+                                                                    description = "$activePlayerName steelt steen $topStone ($worms 🪱) van $otherName",
+                                                                    tableStones = tableStones.toList(),
+                                                                    playerStacks = playerStacks.map { it.toList() }
+                                                                )
+                                                            )
+                                                            statusFeedback = "$activePlayerName steelt steen $topStone van $otherName!"
+                                                            activePlayerIndex = (activePlayerIndex + 1) % selectedPlayerNames.size
+                                                            turnNumber++
+                                                            saveDraft()
+                                                        },
+                                                        colors = ButtonDefaults.buttonColors(containerColor = AccentOrange.copy(alpha = 0.85f)),
+                                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                                        shape = RoundedCornerShape(8.dp)
+                                                    ) {
+                                                        Text("Steel $topStone ($worms 🪱)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                    }
                                                 }
                                             } else {
                                                 Text("Geen stenen", fontSize = 11.sp, color = Color.Gray)
@@ -740,16 +947,22 @@ fun RegenwormenScreen(
 
                         // Mislukte Worp Knop
                         item {
+                            val activeHasKloek = hasKloek(activePlayerIndex)
                             OutlinedButton(
                                 onClick = { showMissedRollConfirm = true },
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = WarningRed),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, WarningRed.copy(alpha = 0.4f)),
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = if (activeHasKloek) PrimaryBlue else WarningRed),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, (if (activeHasKloek) PrimaryBlue else WarningRed).copy(alpha = 0.45f)),
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
                                 Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Mislukte Worp ($activePlayerName)")
+                                Text(
+                                    if (activeHasKloek) "Mislukte Worp ($activePlayerName • 🐔 Kloek beschermt!)"
+                                    else "Mislukte Worp ($activePlayerName)",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     } else {
@@ -919,15 +1132,20 @@ fun RegenwormenScreen(
 
                                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
-                                    Text("🎭 Specialisten (tik om eigenaar te wisselen)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text("🎭 Specialisten (lopen automatisch mee • tik om te verplaatsen)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     regenwormenSpecialists.forEach { spec ->
                                         val ownerIdx = specialistOwners[spec.id]
-                                        val ownerLabel = if (ownerIdx != null && ownerIdx in selectedPlayerNames.indices) {
-                                            selectedPlayerNames[ownerIdx]
-                                        } else {
-                                            "Barbecue (steen ${spec.startStone})"
+                                        val stoneNum = specialistOnStone[spec.id]
+                                        val ownerLabel = when {
+                                            ownerIdx != null && ownerIdx in selectedPlayerNames.indices -> "Bij ${selectedPlayerNames[ownerIdx]}"
+                                            stoneNum != null -> "Op steen $stoneNum"
+                                            else -> "Uit spel"
                                         }
-                                        val ownerColor = if (ownerIdx != null) playerPalette[ownerIdx % playerPalette.size] else Color.Gray
+                                        val ownerColor = when {
+                                            ownerIdx != null -> playerPalette[ownerIdx % playerPalette.size]
+                                            stoneNum != null -> Color(0xFF8E24AA)
+                                            else -> Color.Gray
+                                        }
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -935,15 +1153,20 @@ fun RegenwormenScreen(
                                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
                                                 .clickable {
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    val nextOwner: Int? = when {
-                                                        ownerIdx == null -> 0
-                                                        ownerIdx + 1 < selectedPlayerNames.size -> ownerIdx + 1
-                                                        else -> null
+                                                    if (spec.id == "raaf") {
+                                                        raafMoverName = "Handmatig"
+                                                        showRaafMoveDialog = true
+                                                    } else if (ownerIdx != null) {
+                                                        if (ownerIdx + 1 < selectedPlayerNames.size) {
+                                                            giveSpecialistToPlayer(spec.id, ownerIdx + 1)
+                                                        } else {
+                                                            placeSpecialistOnLowestFreeStone(spec.id)
+                                                        }
+                                                        saveDraft()
+                                                    } else if (selectedPlayerNames.isNotEmpty()) {
+                                                        giveSpecialistToPlayer(spec.id, 0)
+                                                        saveDraft()
                                                     }
-                                                    val updated = specialistOwners.toMutableMap()
-                                                    if (nextOwner == null) updated.remove(spec.id) else updated[spec.id] = nextOwner
-                                                    specialistOwners = updated
-                                                    saveDraft()
                                                 }
                                                 .padding(horizontal = 10.dp, vertical = 8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -991,46 +1214,155 @@ fun RegenwormenScreen(
         }
     }
 
-    // Mislukte worp dialog
+    // Mislukte worp dialog (met 🐔 Kloek-ondersteuning!)
     if (showMissedRollConfirm) {
         val activeName = selectedPlayerNames.getOrElse(activePlayerIndex) { "" }
+        val activeHasKloek = hasKloek(activePlayerIndex)
+
+        fun executeMissedRoll(kloekProtects: Boolean, flipTableStone: Boolean) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            var msg = "Mislukte worp van $activeName"
+            if (kloekProtects && activeHasKloek) {
+                val backSt = placeSpecialistOnLowestFreeStone("kloek")
+                msg += if (backSt != null) ": 🐔 Kloek terug op steen $backSt (steen blijft veilig!)" else ": 🐔 Kloek ingeleverd (steen blijft veilig!)"
+            } else {
+                val activeStack = playerStacks.getOrNull(activePlayerIndex)
+                if (!activeStack.isNullOrEmpty()) {
+                    val returnedStone = activeStack.removeAt(activeStack.lastIndex)
+                    tableStones.add(returnedStone)
+                    tableStones.sort()
+                    msg += ": steen $returnedStone terug op tafel"
+                }
+                val activeSpec = specialistOwnedBy(activePlayerIndex)
+                if (activeSpec != null) {
+                    val backSt = placeSpecialistOnLowestFreeStone(activeSpec.id)
+                    if (backSt != null) msg += ", ${activeSpec.emoji} → $backSt"
+                }
+            }
+            if (flipTableStone) {
+                val highest = tableStones.maxOrNull()
+                if (highest != null) {
+                    val dierOpHoogste = specialistOn(highest)
+                    tableStones.remove(highest)
+                    flippedStones.add(highest)
+                    msg += ", $highest omgedraaid"
+                    if (dierOpHoogste != null) {
+                        val movedTo = placeSpecialistOnLowestFreeStone(dierOpHoogste.id)
+                        if (movedTo != null) msg += " (${dierOpHoogste.emoji} → $movedTo)"
+                    }
+                }
+            }
+            turnHistory.add(
+                RegenwormenTurnRecord(
+                    turn = turnNumber,
+                    player = activeName,
+                    description = msg,
+                    tableStones = tableStones.toList(),
+                    playerStacks = playerStacks.map { it.toList() }
+                )
+            )
+            statusFeedback = msg
+            activePlayerIndex = (activePlayerIndex + 1) % selectedPlayerNames.size
+            turnNumber++
+            saveDraft()
+            showMissedRollConfirm = false
+        }
+
         AlertDialog(
             onDismissRequest = { showMissedRollConfirm = false },
-            title = { Text("Mislukte Worp?") },
+            title = { Text(if (activeHasKloek) "🐔 Mislukte worp met Kloek!" else "Mislukte Worp?") },
             text = {
-                Text("De bovenste steen van $activeName gaat terug naar tafel en de hoogste open steen op tafel wordt omgedraaid.")
+                Text(
+                    if (activeHasKloek) {
+                        "$activeName bezit de 🐔 Kloek! Lever de Kloek in (terug op de laagste vrije steen) zodat jouw bovenste steen en wormpunten veilig blijven."
+                    } else {
+                        "De bovenste steen van $activeName gaat terug naar tafel (samen met een eventuele specialist) en de hoogste open steen op tafel wordt omgedraaid."
+                    }
+                )
             },
             confirmButton = {
-                Button(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        val activeStack = playerStacks.getOrNull(activePlayerIndex)
-                        if (!activeStack.isNullOrEmpty()) {
-                            val returnedStone = activeStack.removeAt(activeStack.lastIndex)
-                            tableStones.add(returnedStone)
-                            tableStones.sort()
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (activeHasKloek) {
+                        Button(
+                            onClick = { executeMissedRoll(kloekProtects = true, flipTableStone = true) },
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("🐔 Kloek inleveren (steen veilig, tafel om)", fontSize = 12.sp)
                         }
-                        // Draai hoogste open steen om
-                        val highest = tableStones.maxOrNull()
-                        if (highest != null) {
-                            tableStones.remove(highest)
-                            flippedStones.add(highest)
+                        OutlinedButton(
+                            onClick = { executeMissedRoll(kloekProtects = true, flipTableStone = false) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("🐔 Kloek vangt alles op (tafel gelijk)", fontSize = 12.sp)
                         }
-                        statusFeedback = "Mislukte beurt van $activeName afgehandeld."
-                        activePlayerIndex = (activePlayerIndex + 1) % selectedPlayerNames.size
-                        turnNumber++
-                        saveDraft()
-                        showMissedRollConfirm = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = WarningRed)
-                ) {
-                    Text("Bevestig Mislukking")
+                        TextButton(
+                            onClick = { executeMissedRoll(kloekProtects = false, flipTableStone = true) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Normale mislukking (steen + Kloek terug)", color = WarningRed, fontSize = 12.sp)
+                        }
+                    } else {
+                        Button(
+                            onClick = { executeMissedRoll(kloekProtects = false, flipTableStone = true) },
+                            colors = ButtonDefaults.buttonColors(containerColor = WarningRed)
+                        ) {
+                            Text("Bevestig Mislukking")
+                        }
+                    }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showMissedRollConfirm = false }) {
                     Text("Annuleren")
                 }
+            }
+        )
+    }
+
+    // Raaf verplaatsen dialog (na pakken van Raaf-steen of handmatig tikken)
+    if (showRaafMoveDialog) {
+        val freeStones = freeBarbecueStones("raaf")
+        AlertDialog(
+            onDismissRequest = { showRaafMoveDialog = false },
+            title = { Text("🐦‍⬛ Waar vliegt de Raaf heen?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (raafMoverName == "Handmatig") "Kies de open barbecue-steen waar de Raaf op staat:"
+                        else "$raafMoverName kreeg +1 🪱 regenwormfiche! Kies op welke vrije steen de Raaf landt:",
+                        fontSize = 13.sp
+                    )
+                    freeStones.chunked(4).forEach { row ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            row.forEach { st ->
+                                val isCur = specialistOnStone["raaf"] == st
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (isCur) Color(0xFF8E24AA) else MaterialTheme.colorScheme.surfaceVariant)
+                                        .clickable {
+                                            val updated = specialistOnStone.toMutableMap()
+                                            updated["raaf"] = st
+                                            specialistOnStone = updated
+                                            statusFeedback = "🐦‍⬛ Raaf geland op steen $st!"
+                                            saveDraft()
+                                            showRaafMoveDialog = false
+                                        }
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("$st", fontWeight = FontWeight.Bold, color = if (isCur) Color.White else MaterialTheme.colorScheme.onSurface)
+                                }
+                            }
+                            if (row.size < 4) repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showRaafMoveDialog = false }) { Text("Klaar") }
             }
         )
     }
