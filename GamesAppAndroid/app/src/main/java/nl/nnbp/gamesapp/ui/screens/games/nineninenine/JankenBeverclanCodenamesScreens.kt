@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import nl.nnbp.gamesapp.data.ActiveGameManager
 import nl.nnbp.gamesapp.data.ScoreManager
+import nl.nnbp.gamesapp.data.TeamGameInput
 import nl.nnbp.gamesapp.data.model.GameType
 import nl.nnbp.gamesapp.data.model.PlayerScore
 import nl.nnbp.gamesapp.ui.audio.SoundManager
@@ -1101,6 +1102,22 @@ fun CodenamesScreen(
 
     var teamRedName by remember { mutableStateOf(if (isResume && session != null) session.playerNames.getOrElse(0) { "Team Rood" } else "Team Rood") }
     var teamBlueName by remember { mutableStateOf(if (isResume && session != null) session.playerNames.getOrElse(1) { "Team Blauw" } else "Team Blauw") }
+    val redPlayers = remember {
+        mutableStateListOf<String>().apply {
+            if (isResume && session != null) {
+                session.stateData["redPlayers"]?.split("|")?.filter { it.isNotBlank() }?.forEach { add(it) }
+            }
+        }
+    }
+    val bluePlayers = remember {
+        mutableStateListOf<String>().apply {
+            if (isResume && session != null) {
+                session.stateData["bluePlayers"]?.split("|")?.filter { it.isNotBlank() }?.forEach { add(it) }
+            }
+        }
+    }
+    var activeAssignRed by remember { mutableStateOf(true) }
+    var newPlayerInput by remember { mutableStateOf("") }
     var doelWins by remember { mutableIntStateOf(if (isResume && session != null) session.stateData["doelWins"]?.toIntOrNull() ?: 2 else 2) }
     var timerSeconds by remember { mutableIntStateOf(if (isResume && session != null) session.stateData["timerSeconds"]?.toIntOrNull() ?: 90 else 90) }
 
@@ -1155,19 +1172,52 @@ fun CodenamesScreen(
                 "huidigPotje" to currentMatch.toString(),
                 "doelWins" to doelWins.toString(),
                 "timerSeconds" to timerSeconds.toString(),
-                "totaalScores" to "$redWins,$blueWins"
+                "totaalScores" to "$redWins,$blueWins",
+                "redPlayers" to redPlayers.joinToString("|"),
+                "bluePlayers" to bluePlayers.joinToString("|")
             )
         )
     }
 
     fun finishMatchNow() {
         timerRunning = false
-        val winName = if (redWins >= blueWins) cleanRed else cleanBlue
+        val redWon = redWins >= blueWins
+        val baseWinner = if (redWon) cleanRed else cleanBlue
+        val winningPlayers = if (redWon) redPlayers.toList() else bluePlayers.toList()
+        val displayWinner = if (winningPlayers.isEmpty()) baseWinner else "$baseWinner (${winningPlayers.joinToString(" & ")})"
         val res = listOf(
-            PlayerScore(playerName = cleanRed, score = redWins, isWinner = winName == cleanRed),
-            PlayerScore(playerName = cleanBlue, score = blueWins, isWinner = winName == cleanBlue)
+            PlayerScore(
+                playerName = if (redPlayers.isEmpty()) cleanRed else "$cleanRed (${redPlayers.joinToString(", ")})",
+                score = redWins,
+                isWinner = redWon
+            ),
+            PlayerScore(
+                playerName = if (bluePlayers.isEmpty()) cleanBlue else "$cleanBlue (${bluePlayers.joinToString(", ")})",
+                score = blueWins,
+                isWinner = !redWon
+            )
         )
-        scoreManager.saveGame("Codenames", winName, res)
+        if (redPlayers.isNotEmpty() || bluePlayers.isNotEmpty()) {
+            scoreManager.saveTeamGame(
+                gameName = "Codenames",
+                teams = listOf(
+                    TeamGameInput(
+                        teamName = cleanRed,
+                        playerNames = if (redPlayers.isEmpty()) listOf(cleanRed) else redPlayers.toList(),
+                        score = redWins,
+                        isWinner = redWon
+                    ),
+                    TeamGameInput(
+                        teamName = cleanBlue,
+                        playerNames = if (bluePlayers.isEmpty()) listOf(cleanBlue) else bluePlayers.toList(),
+                        score = blueWins,
+                        isWinner = !redWon
+                    )
+                )
+            )
+        } else {
+            scoreManager.saveGame("Codenames", displayWinner, res)
+        }
         activeGameManager.clearActiveGame()
         soundManager.playBalzakSuccess()
         winnerScores = res
@@ -1186,9 +1236,11 @@ fun CodenamesScreen(
     }
 
     if (startQuickScore) {
+        val qRed = if (redPlayers.isEmpty()) cleanRed else "$cleanRed (${redPlayers.joinToString(", ")})"
+        val qBlue = if (bluePlayers.isEmpty()) cleanBlue else "$cleanBlue (${bluePlayers.joinToString(", ")})"
         SnelleEindscoreScreen(
             gameName = "Codenames",
-            playerNames = listOf(cleanRed, cleanBlue),
+            playerNames = listOf(qRed, qBlue),
             isLowestScoreWins = false,
             scoreUnit = "potjes",
             onNavigateBack = { startQuickScore = false; onNavigateBack() }
@@ -1246,21 +1298,175 @@ fun CodenamesScreen(
                     FilterChip(selected = isQuickScoreMode, onClick = { isQuickScoreMode = true }, label = { Text("Snelle Eindscore") }, modifier = Modifier.weight(1f))
                 }
 
-                Text("Teams", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                OutlinedTextField(
-                    value = teamRedName,
-                    onValueChange = { teamRedName = it },
-                    label = { Text("🔴 Team Rood") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                // Bestaande spelers toewijzen aan Team Rood of Team Blauw
+                Text("Spelers kiezen per team", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = activeAssignRed,
+                        onClick = { activeAssignRed = true },
+                        label = { Text("🔴 Naar $cleanRed", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = !activeAssignRed,
+                        onClick = { activeAssignRed = false },
+                        label = { Text("🔵 Naar $cleanBlue", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                SavedPlayersQuickChips(
+                    selectedPlayers = if (activeAssignRed) redPlayers.toList() else bluePlayers.toList(),
+                    onTogglePlayer = { name ->
+                        if (activeAssignRed) {
+                            if (redPlayers.any { it.equals(name, ignoreCase = true) }) {
+                                redPlayers.removeAll { it.equals(name, ignoreCase = true) }
+                            } else {
+                                bluePlayers.removeAll { it.equals(name, ignoreCase = true) }
+                                redPlayers.add(name)
+                            }
+                        } else {
+                            if (bluePlayers.any { it.equals(name, ignoreCase = true) }) {
+                                bluePlayers.removeAll { it.equals(name, ignoreCase = true) }
+                            } else {
+                                redPlayers.removeAll { it.equals(name, ignoreCase = true) }
+                                bluePlayers.add(name)
+                            }
+                        }
+                    },
+                    onApplyTafelschikking = { seated ->
+                        redPlayers.clear()
+                        bluePlayers.clear()
+                        seated.forEachIndexed { idx, p ->
+                            if (idx % 2 == 0) redPlayers.add(p) else bluePlayers.add(p)
+                        }
+                    }
                 )
-                OutlinedTextField(
-                    value = teamBlueName,
-                    onValueChange = { teamBlueName = it },
-                    label = { Text("🔵 Team Blauw") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+
+                // Nieuwe speler direct toevoegen aan gekozen team
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = newPlayerInput,
+                        onValueChange = { newPlayerInput = it },
+                        label = { Text("Nieuwe speler voor ${if (activeAssignRed) cleanRed else cleanBlue}") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilledTonalButton(
+                        onClick = {
+                            val trimmed = newPlayerInput.trim()
+                            if (trimmed.isNotEmpty()) {
+                                scoreManager.savePlayerName(trimmed)
+                                if (activeAssignRed) {
+                                    bluePlayers.removeAll { it.equals(trimmed, ignoreCase = true) }
+                                    if (redPlayers.none { it.equals(trimmed, ignoreCase = true) }) redPlayers.add(trimmed)
+                                } else {
+                                    redPlayers.removeAll { it.equals(trimmed, ignoreCase = true) }
+                                    if (bluePlayers.none { it.equals(trimmed, ignoreCase = true) }) bluePlayers.add(trimmed)
+                                }
+                                newPlayerInput = ""
+                            }
+                        },
+                        enabled = newPlayerInput.isNotBlank()
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "Toevoegen")
+                    }
+                }
+
+                if (redPlayers.size + bluePlayers.size >= 2) {
+                    OutlinedButton(
+                        onClick = {
+                            val all = (redPlayers + bluePlayers).shuffled()
+                            val half = (all.size + 1) / 2
+                            redPlayers.clear(); redPlayers.addAll(all.take(half))
+                            bluePlayers.clear(); bluePlayers.addAll(all.drop(half))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Verdeel spelers willekeurig over Rood & Blauw", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    }
+                }
+
+                // Team Rood kaart
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(if (activeAssignRed) 2.dp else 1.dp, CnTile.RED.color.copy(alpha = if (activeAssignRed) 0.7f else 0.3f)),
+                    colors = CardDefaults.cardColors(containerColor = CnTile.RED.color.copy(alpha = 0.06f))
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = teamRedName,
+                            onValueChange = { teamRedName = it },
+                            label = { Text("🔴 Team Rood (${redPlayers.size} spelers)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (redPlayers.isEmpty()) {
+                            Text("Tik hierboven op spelers om ze in Team Rood te zetten.", fontSize = 12.sp, color = Color.Gray)
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    "Spelers: ${redPlayers.joinToString(", ")}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = CnTile.RED.color,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = { redPlayers.clear() }, contentPadding = PaddingValues(0.dp)) {
+                                    Text("Wis", fontSize = 11.sp, color = CnTile.RED.color)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Team Blauw kaart
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(if (!activeAssignRed) 2.dp else 1.dp, CnTile.BLUE.color.copy(alpha = if (!activeAssignRed) 0.7f else 0.3f)),
+                    colors = CardDefaults.cardColors(containerColor = CnTile.BLUE.color.copy(alpha = 0.06f))
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = teamBlueName,
+                            onValueChange = { teamBlueName = it },
+                            label = { Text("🔵 Team Blauw (${bluePlayers.size} spelers)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (bluePlayers.isEmpty()) {
+                            Text("Tik hierboven op spelers om ze in Team Blauw te zetten.", fontSize = 12.sp, color = Color.Gray)
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    "Spelers: ${bluePlayers.joinToString(", ")}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = CnTile.BLUE.color,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = { bluePlayers.clear() }, contentPadding = PaddingValues(0.dp)) {
+                                    Text("Wis", fontSize = 11.sp, color = CnTile.BLUE.color)
+                                }
+                            }
+                        }
+                    }
+                }
 
                 if (!isQuickScoreMode) {
                     Text("Wedstrijdformaat", fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -1325,8 +1531,8 @@ fun CodenamesScreen(
             ) {
                 // Team scorekaarten
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CnTeamCard(cleanRed, redWins, redRemaining, redStarts, CnTile.RED.color, Modifier.weight(1f))
-                    CnTeamCard(cleanBlue, blueWins, blueRemaining, !redStarts, CnTile.BLUE.color, Modifier.weight(1f))
+                    CnTeamCard(cleanRed, redPlayers.toList(), redWins, redRemaining, redStarts, CnTile.RED.color, Modifier.weight(1f))
+                    CnTeamCard(cleanBlue, bluePlayers.toList(), blueWins, blueRemaining, !redStarts, CnTile.BLUE.color, Modifier.weight(1f))
                 }
 
                 // Start-indicator + Verberg/Toon knop
@@ -1595,6 +1801,7 @@ fun CodenamesScreen(
 @Composable
 private fun CnTeamCard(
     name: String,
+    players: List<String>,
     wins: Int,
     remaining: Int,
     isStarter: Boolean,
@@ -1618,6 +1825,16 @@ private fun CnTeamCard(
                         Text("START", fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color.White, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
                     }
                 }
+            }
+            if (players.isNotEmpty()) {
+                Text(
+                    players.joinToString(", "),
+                    fontSize = 10.sp,
+                    color = Color.Gray,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
             }
             Text("$wins", fontWeight = FontWeight.Black, fontSize = 32.sp, color = color)
             Text("$remaining agenten over", fontSize = 11.sp, color = Color.Gray)

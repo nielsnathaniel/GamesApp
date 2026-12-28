@@ -1290,6 +1290,8 @@ struct ContentView: View {
             CodenamesGameView(
                 teamRedName: session.playerNames.first ?? "Team Rood",
                 teamBlueName: session.playerNames.dropFirst().first ?? "Team Blauw",
+                redPlayers: (session.stateData["redPlayers"] ?? "").split(separator: "|").map(String.init).filter { !$0.isEmpty },
+                bluePlayers: (session.stateData["bluePlayers"] ?? "").split(separator: "|").map(String.init).filter { !$0.isEmpty },
                 doelWins: Int(session.stateData["doelWins"] ?? "2") ?? 2,
                 timerSeconds: Int(session.stateData["timerSeconds"] ?? "90") ?? 90
             )

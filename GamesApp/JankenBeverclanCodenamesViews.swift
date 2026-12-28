@@ -1311,8 +1311,15 @@ struct CodenamesRoundRecord: Identifiable {
 }
 
 struct CodenamesSetupView: View {
+    @ObservedObject private var scoreManager = ScoreManager.shared
     @State private var teamRedName: String = "Team Rood"
     @State private var teamBlueName: String = "Team Blauw"
+    @State private var redPlayers: [String] = []
+    @State private var bluePlayers: [String] = []
+    @State private var activeAssignRed: Bool = true
+    @State private var showNewPlayerAlert: Bool = false
+    @State private var newPlayerInput: String = ""
+
     @State private var playMode: CodenamesPlayMode = .sleutelkaart
     @State private var doelWins: Int = 2 // 0 = vrij
     @State private var timerSeconds: Int = 90 // 0 = uit
@@ -1328,6 +1335,12 @@ struct CodenamesSetupView: View {
     private var cleanBlue: String {
         let t = teamBlueName.trimmingCharacters(in: .whitespacesAndNewlines)
         return t.isEmpty ? "Team Blauw" : t
+    }
+    private var quickScoreRedLabel: String {
+        redPlayers.isEmpty ? cleanRed : "\(cleanRed) (\(redPlayers.joined(separator: ", ")))"
+    }
+    private var quickScoreBlueLabel: String {
+        bluePlayers.isEmpty ? cleanBlue : "\(cleanBlue) (\(bluePlayers.joined(separator: ", ")))"
     }
 
     var body: some View {
@@ -1366,19 +1379,162 @@ struct CodenamesSetupView: View {
                 }
                 .padding(.horizontal)
 
-                // Teamnamen
+                // Bestaande spelers toewijzen aan Team Rood of Team Blauw
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Teams").font(.headline)
-                    HStack(spacing: 10) {
-                        Circle().fill(Color.red).frame(width: 14, height: 14)
-                        TextField("Team Rood", text: $teamRedName)
-                            .textFieldStyle(.roundedBorder)
+                    HStack {
+                        Text("Spelers kiezen").font(.headline)
+                        Spacer()
+                        Button(action: {
+                            newPlayerInput = ""
+                            showNewPlayerAlert = true
+                        }) {
+                            Label("Nieuwe speler", systemImage: "plus.circle.fill")
+                                .font(.caption.bold())
+                                .foregroundColor(activeAssignRed ? .red : .blue)
+                        }
                     }
-                    HStack(spacing: 10) {
-                        Circle().fill(Color.blue).frame(width: 14, height: 14)
-                        TextField("Team Blauw", text: $teamBlueName)
-                            .textFieldStyle(.roundedBorder)
+
+                    // 1-tik bestemming kiezen
+                    HStack(spacing: 8) {
+                        Button(action: { HapticManager.shared.light(); activeAssignRed = true }) {
+                            HStack(spacing: 6) {
+                                Circle().fill(Color.white).frame(width: 8, height: 8)
+                                Text("Voeg toe aan \(cleanRed)")
+                                    .font(.caption.bold())
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 9)
+                            .background(activeAssignRed ? Color.red : Color.red.opacity(0.14))
+                            .foregroundColor(activeAssignRed ? .white : .red)
+                            .cornerRadius(10)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button(action: { HapticManager.shared.light(); activeAssignRed = false }) {
+                            HStack(spacing: 6) {
+                                Circle().fill(Color.white).frame(width: 8, height: 8)
+                                Text("Voeg toe aan \(cleanBlue)")
+                                    .font(.caption.bold())
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 9)
+                            .background(!activeAssignRed ? Color.blue : Color.blue.opacity(0.14))
+                            .foregroundColor(!activeAssignRed ? .white : .blue)
+                            .cornerRadius(10)
+                        }
+                        .buttonStyle(.plain)
                     }
+
+                    if scoreManager.savedPlayerNames.isEmpty {
+                        Text("Nog geen opgeslagen spelers. Tik op '+ Nieuwe speler' om spelers toe te voegen.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    } else {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(scoreManager.savedPlayerNames, id: \.self) { name in
+                                    let inRed = redPlayers.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame })
+                                    let inBlue = bluePlayers.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame })
+                                    Button(action: { togglePlayer(name) }) {
+                                        HStack(spacing: 5) {
+                                            if inRed {
+                                                Text("R")
+                                                    .font(.system(size: 9, weight: .black))
+                                                    .padding(.horizontal, 5)
+                                                    .padding(.vertical, 2)
+                                                    .background(Color.red)
+                                                    .foregroundColor(.white)
+                                                    .clipShape(Capsule())
+                                            } else if inBlue {
+                                                Text("B")
+                                                    .font(.system(size: 9, weight: .black))
+                                                    .padding(.horizontal, 5)
+                                                    .padding(.vertical, 2)
+                                                    .background(Color.blue)
+                                                    .foregroundColor(.white)
+                                                    .clipShape(Capsule())
+                                            } else {
+                                                Image(systemName: "person.fill")
+                                                    .font(.system(size: 10))
+                                                    .foregroundColor(.secondary)
+                                            }
+                                            Text(name)
+                                                .font(.caption.bold())
+                                                .foregroundColor(inRed ? .red : (inBlue ? .blue : .primary))
+                                        }
+                                        .padding(.horizontal, 11)
+                                        .padding(.vertical, 7)
+                                        .background(
+                                            inRed ? Color.red.opacity(0.14)
+                                            : (inBlue ? Color.blue.opacity(0.14) : Color(UIColor.secondarySystemGroupedBackground))
+                                        )
+                                        .cornerRadius(18)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 18)
+                                                .stroke(inRed ? Color.red : (inBlue ? Color.blue : Color.gray.opacity(0.25)), lineWidth: (inRed || inBlue) ? 1.5 : 1)
+                                        )
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+
+                    // Snelle acties: Teams schudden & Tafelschikking
+                    let totalAssigned = redPlayers.count + bluePlayers.count
+                    let seated = scoreManager.fetchTafelschikking()
+                    if totalAssigned >= 2 || seated.count >= 2 {
+                        HStack(spacing: 8) {
+                            if totalAssigned >= 2 {
+                                Button(action: shuffleAssignedTeams) {
+                                    Label("Verdeel willekeurig", systemImage: "shuffle")
+                                        .font(.caption.bold())
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 8)
+                                        .background(Color(UIColor.secondarySystemGroupedBackground))
+                                        .foregroundColor(.primary)
+                                        .cornerRadius(10)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            if seated.count >= 2 {
+                                Button(action: { applyTafelschikking(seated) }) {
+                                    Label("Uit Tafelschikking", systemImage: "person.3.sequence.fill")
+                                        .font(.caption.bold())
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 8)
+                                        .background(Color.green.opacity(0.14))
+                                        .foregroundColor(.green)
+                                        .cornerRadius(10)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal)
+
+                // Teamkaarten met naam + gekozen spelers
+                VStack(spacing: 12) {
+                    teamEditorCard(
+                        title: "Team Rood",
+                        nameBinding: $teamRedName,
+                        players: $redPlayers,
+                        color: .red,
+                        isActiveTarget: activeAssignRed,
+                        onSelectTarget: { activeAssignRed = true }
+                    )
+                    teamEditorCard(
+                        title: "Team Blauw",
+                        nameBinding: $teamBlueName,
+                        players: $bluePlayers,
+                        color: .blue,
+                        isActiveTarget: !activeAssignRed,
+                        onSelectTarget: { activeAssignRed = false }
+                    )
                 }
                 .padding(.horizontal)
 
@@ -1440,7 +1596,7 @@ struct CodenamesSetupView: View {
                         NavigationLink(
                             destination: SnelleEindscoreGameView(
                                 gameName: "Codenames",
-                                spelers: [cleanRed, cleanBlue],
+                                spelers: [quickScoreRedLabel, quickScoreBlueLabel],
                                 isLowestScoreWins: false
                             )
                         ) {
@@ -1451,6 +1607,8 @@ struct CodenamesSetupView: View {
                             destination: CodenamesGameView(
                                 teamRedName: cleanRed,
                                 teamBlueName: cleanBlue,
+                                redPlayers: redPlayers,
+                                bluePlayers: bluePlayers,
                                 doelWins: doelWins,
                                 timerSeconds: timerSeconds
                             )
@@ -1466,7 +1624,125 @@ struct CodenamesSetupView: View {
         .background(Color(UIColor.systemGroupedBackground))
         .navigationTitle("Codenames")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { scoreManager.refresh() }
         .sheet(isPresented: $showRulesSheet) { CodenamesRulesSheet() }
+        .alert("Nieuwe Speler Toevoegen", isPresented: $showNewPlayerAlert) {
+            TextField("Naam speler", text: $newPlayerInput)
+            Button("Voeg toe") {
+                let trimmed = newPlayerInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    scoreManager.savePlayerName(trimmed)
+                    if activeAssignRed {
+                        bluePlayers.removeAll { $0.caseInsensitiveCompare(trimmed) == .orderedSame }
+                        if !redPlayers.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+                            redPlayers.append(trimmed)
+                        }
+                    } else {
+                        redPlayers.removeAll { $0.caseInsensitiveCompare(trimmed) == .orderedSame }
+                        if !bluePlayers.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+                            bluePlayers.append(trimmed)
+                        }
+                    }
+                    newPlayerInput = ""
+                }
+            }
+            Button("Annuleer", role: .cancel) {}
+        }
+    }
+
+    private func togglePlayer(_ name: String) {
+        HapticManager.shared.light()
+        if activeAssignRed {
+            if let idx = redPlayers.firstIndex(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
+                redPlayers.remove(at: idx)
+            } else {
+                bluePlayers.removeAll { $0.caseInsensitiveCompare(name) == .orderedSame }
+                redPlayers.append(name)
+            }
+        } else {
+            if let idx = bluePlayers.firstIndex(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
+                bluePlayers.remove(at: idx)
+            } else {
+                redPlayers.removeAll { $0.caseInsensitiveCompare(name) == .orderedSame }
+                bluePlayers.append(name)
+            }
+        }
+    }
+
+    private func shuffleAssignedTeams() {
+        HapticManager.shared.medium()
+        let all = (redPlayers + bluePlayers).shuffled()
+        let half = (all.count + 1) / 2
+        redPlayers = Array(all.prefix(half))
+        bluePlayers = Array(all.dropFirst(half))
+    }
+
+    private func applyTafelschikking(_ seated: [String]) {
+        HapticManager.shared.light()
+        redPlayers = seated.enumerated().compactMap { $0.offset % 2 == 0 ? $0.element : nil }
+        bluePlayers = seated.enumerated().compactMap { $0.offset % 2 == 1 ? $0.element : nil }
+    }
+
+    private func teamEditorCard(
+        title: String,
+        nameBinding: Binding<String>,
+        players: Binding<[String]>,
+        color: Color,
+        isActiveTarget: Bool,
+        onSelectTarget: @escaping () -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Circle().fill(color).frame(width: 12, height: 12)
+                TextField(title, text: nameBinding)
+                    .font(.headline)
+                Spacer()
+                Text("\(players.wrappedValue.count) spelers")
+                    .font(.caption.bold())
+                    .foregroundColor(color)
+            }
+
+            if players.wrappedValue.isEmpty {
+                Button(action: onSelectTarget) {
+                    Text("Tik hierboven op spelers om ze in \(title) te zetten")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(players.wrappedValue, id: \.self) { p in
+                            HStack(spacing: 4) {
+                                Text(p).font(.caption.bold())
+                                Button(action: {
+                                    HapticManager.shared.light()
+                                    players.wrappedValue.removeAll { $0 == p }
+                                }) {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.caption)
+                                        .foregroundColor(color.opacity(0.8))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(color.opacity(0.14))
+                            .foregroundColor(color)
+                            .clipShape(Capsule())
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(Color(UIColor.secondarySystemGroupedBackground))
+        .cornerRadius(14)
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(color.opacity(isActiveTarget ? 0.65 : 0.25), lineWidth: isActiveTarget ? 2 : 1)
+        )
     }
 
     private func codenamesStartButton(_ title: String) -> some View {
@@ -1489,8 +1765,26 @@ struct CodenamesSetupView: View {
 struct CodenamesGameView: View {
     let teamRedName: String
     let teamBlueName: String
+    let redPlayers: [String]
+    let bluePlayers: [String]
     let doelWins: Int
     let timerSeconds: Int
+
+    init(
+        teamRedName: String,
+        teamBlueName: String,
+        redPlayers: [String] = [],
+        bluePlayers: [String] = [],
+        doelWins: Int = 2,
+        timerSeconds: Int = 90
+    ) {
+        self.teamRedName = teamRedName
+        self.teamBlueName = teamBlueName
+        self.redPlayers = redPlayers
+        self.bluePlayers = bluePlayers
+        self.doelWins = doelWins
+        self.timerSeconds = timerSeconds
+    }
 
     @ObservedObject private var scoreManager = ScoreManager.shared
     @State private var redWins: Int = 0
@@ -1529,8 +1823,8 @@ struct CodenamesGameView: View {
             VStack(spacing: 16) {
                 // Team Scorebord
                 HStack(spacing: 12) {
-                    teamScoreCard(name: teamRedName, wins: redWins, remaining: redRemaining, isStart: startTeamIsRed, color: .red)
-                    teamScoreCard(name: teamBlueName, wins: blueWins, remaining: blueRemaining, isStart: !startTeamIsRed, color: .blue)
+                    teamScoreCard(name: teamRedName, players: redPlayers, wins: redWins, remaining: redRemaining, isStart: startTeamIsRed, color: .red)
+                    teamScoreCard(name: teamBlueName, players: bluePlayers, wins: blueWins, remaining: blueRemaining, isStart: !startTeamIsRed, color: .blue)
                 }
                 .padding(.horizontal)
 
@@ -1781,7 +2075,7 @@ struct CodenamesGameView: View {
         }
     }
 
-    private func teamScoreCard(name: String, wins: Int, remaining: Int, isStart: Bool, color: Color) -> some View {
+    private func teamScoreCard(name: String, players: [String], wins: Int, remaining: Int, isStart: Bool, color: Color) -> some View {
         VStack(spacing: 4) {
             HStack(spacing: 4) {
                 Text(name).font(.subheadline.bold()).lineLimit(1)
@@ -1794,6 +2088,14 @@ struct CodenamesGameView: View {
                         .foregroundColor(.white)
                         .clipShape(Capsule())
                 }
+            }
+            if !players.isEmpty {
+                Text(players.joined(separator: ", "))
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 4)
             }
             Text("\(wins)")
                 .font(.system(size: 34, weight: .black))
@@ -1867,17 +2169,34 @@ struct CodenamesGameView: View {
 
     private func finishMatchNow() {
         timerRunning = false
-        winnaarNaam = redWins >= blueWins ? teamRedName : teamBlueName
-        let detailed = [
-            (name: teamRedName, score: redWins),
-            (name: teamBlueName, score: blueWins)
-        ]
-        scoreManager.saveGame(
-            gameName: "Codenames",
-            playerScores: detailed,
-            winnerName: winnaarNaam,
-            scoreProgression: scoreProgression
-        )
+        let redWon = redWins >= blueWins
+        let winningPlayers = redWon ? redPlayers : bluePlayers
+        let baseWinner = redWon ? teamRedName : teamBlueName
+        winnaarNaam = winningPlayers.isEmpty ? baseWinner : "\(baseWinner) (\(winningPlayers.joined(separator: " & ")))"
+
+        if !redPlayers.isEmpty || !bluePlayers.isEmpty {
+            let finalRedPlayers = redPlayers.isEmpty ? [teamRedName] : redPlayers
+            let finalBluePlayers = bluePlayers.isEmpty ? [teamBlueName] : bluePlayers
+            scoreManager.saveTeamGame(
+                gameName: "Codenames",
+                teams: [
+                    (teamName: teamRedName, playerNames: finalRedPlayers, score: redWins, isWinner: redWon),
+                    (teamName: teamBlueName, playerNames: finalBluePlayers, score: blueWins, isWinner: !redWon)
+                ],
+                scoreProgression: scoreProgression
+            )
+        } else {
+            let detailed = [
+                (name: teamRedName, score: redWins),
+                (name: teamBlueName, score: blueWins)
+            ]
+            scoreManager.saveGame(
+                gameName: "Codenames",
+                playerScores: detailed,
+                winnerName: baseWinner,
+                scoreProgression: scoreProgression
+            )
+        }
         ActiveGameManager.shared.clearActiveGame()
         HapticManager.shared.success()
         showWinnaarView = true
@@ -1918,7 +2237,9 @@ struct CodenamesGameView: View {
                 "huidigPotje": "\(huidigPotje)",
                 "doelWins": "\(doelWins)",
                 "timerSeconds": "\(timerSeconds)",
-                "totaalScores": "\(redWins),\(blueWins)"
+                "totaalScores": "\(redWins),\(blueWins)",
+                "redPlayers": redPlayers.joined(separator: "|"),
+                "bluePlayers": bluePlayers.joined(separator: "|")
             ]
         )
     }

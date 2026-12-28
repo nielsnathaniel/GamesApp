@@ -328,7 +328,7 @@ struct SettingsView: View {
                     HStack {
                         Text("Versie")
                         Spacer()
-                        Text("\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.8.0") (iOS 18+)")
+                        Text("\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.8.1") (iOS 18+)")
                             .foregroundColor(.secondary)
                     }
                     HStack {
