@@ -289,6 +289,39 @@ private val quickReferenceEntries: List<QuickReferenceEntry> = listOf(
         )
     ),
     QuickReferenceEntry(
+        title = "Janken",
+        players = "2–6 spelers",
+        scoreType = "Laagste strafscore wint (1 verliezer)",
+        rules = listOf(
+            "Elke speler start met 3 gedekte kaarten, 3 open kaarten daarbovenop en 3 handkaarten.",
+            "Speel gelijk of hoger dan de aflegstapel (meerdere gelijke tegelijk mag!). Kun je niet? Pak de hele aflegstapel.",
+            "De 5 keert om: de volgende speler moet 5 of lager spelen. 4 gelijke op een rij verwijdert de aflegstapel + extra beurt!",
+            "Pas als hand én trekstapel leeg zijn speel je je 3 open kaarten en daarna blind je 3 gedekte kaarten. De laatste speler jankt (+1 strafpunt)!"
+        )
+    ),
+    QuickReferenceEntry(
+        title = "Beverclan",
+        players = "2–6 spelers",
+        scoreType = "Hoogste score wint! (5 gelijke = directe winst)",
+        rules = listOf(
+            "Grote broer van Beverbende, maar let op: bij Beverclan wint juist de HOOGSTE score!",
+            "Elke speler bouwt een beverburcht van 5 kaarten (3 onder, 2 boven) met waarden 0 t/m 9.",
+            "Setbonussen: 3 gelijke kaarten = +15 pt • 4 gelijke kaarten = +25 pt • 5 gelijke kaarten = DIRECTE WINST van het hele spel!",
+            "Officieel speel je evenveel rondes als spelers (bij 2 spelers: 4 rondes)."
+        )
+    ),
+    QuickReferenceEntry(
+        title = "Codenames",
+        players = "2–10 spelers (2 teams)",
+        scoreType = "Teamwinst (Rood vs Blauw)",
+        rules = listOf(
+            "5×5 raster van 25 woordkaarten. Alleen de 2 spelleiders (Spymasters) zien de geheime sleutelkaart.",
+            "Beginnend team zoekt 9 eigen agenten, andere team 8. Verder zijn er 7 neutrale omstanders en 1 zwarte Huurmoordenaar.",
+            "Geef een hint van exact 1 woord + 1 getal (bijv. 'Oceaan 3'). Het team mag maximaal dit getal + 1 woorden aanwijzen.",
+            "Raak je de zwarte Huurmoordenaar? Dan verliest jouw team het potje onmiddellijk!"
+        )
+    ),
+    QuickReferenceEntry(
         title = "Flits",
         players = "3–6 spelers",
         scoreType = "Eerste bij 3 punten wint",
@@ -507,6 +540,7 @@ private val quickReferenceEntries: List<QuickReferenceEntry> = listOf(
             "Gooi de 8 dobbelstenen en leg per worp alle stenen van één nog niet gekozen waarde opzij (worm = 5).",
             "Je moet minstens één worm hebben gegooid om een tegel (21–36) van de tafel of bovenop de stapel van een ander te pakken.",
             "Mislukte worp: Leg je bovenste tegel terug op tafel en draai de hoogste vrije tegel op tafel om.",
+            "Optionele uitbreiding (Regenwormen Extra): Voegt stenen 11 & 13 (elk 1 worm), 7 Raaf-wormfiches (+1 worm elk) en 5 specialisten (Ingeblikte worm, Kloek, Raaf, Wezel & Gouden steen) toe.",
             "Winnaar: Wie na de laatste tegel de meeste regenwormen heeft verzameld!"
         )
     ),

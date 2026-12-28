@@ -24,9 +24,9 @@ struct AppOnboardingView: View {
             accentColors: [.blue, .indigo],
             badge: "WELKOM",
             title: "Welkom bij GamesApp!",
-            subtitle: "Jouw digitale scoreteller en spelavond-assistent voor ruim 40 bord-, kaart- en dobbelspellen.",
+            subtitle: "Jouw digitale scoreteller en spelavond-assistent voor 50 bord-, kaart- en dobbelspellen.",
             bullets: [
-                ("square.grid.2x2.fill", "Alle 47 spellen staan direct op het tabblad Spellen."),
+                ("square.grid.2x2.fill", "Alle 50 spellen staan direct op het tabblad Spellen."),
                 ("list.bullet", "Wissel rechtsboven tussen tegels en lijstweergave."),
                 ("line.3.horizontal.decrease.circle", "Sorteer op Populair, Toegevoegd of Alfabetisch (zonder lidwoorden).")
             ]

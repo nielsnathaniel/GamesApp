@@ -431,6 +431,33 @@ enum class GameType(
         maxPlayers = 8,
         description = "999 Games bluf- en deductiespel: vul de schatkist als Piraten of saboteer als Muiter!",
         iconName = "flag"
+    ),
+    JANKEN(
+        id = "Janken",
+        displayName = "Janken",
+        isLowestScoreWins = true,
+        minPlayers = 2,
+        maxPlayers = 6,
+        description = "999 Games kaartspel met 3 hand-, 3 open & 3 blinde kaarten — wie als laatste overblijft jankt!",
+        iconName = "local_fire_department"
+    ),
+    BEVERCLAN(
+        id = "Beverclan",
+        displayName = "Beverclan",
+        isLowestScoreWins = false,
+        minPlayers = 2,
+        maxPlayers = 6,
+        description = "999 Games kaartspel: bouw de sterkste 5-kaarten beverburcht (+15/+25 bonus of 5 gelijke = directe winst!).",
+        iconName = "pets"
+    ),
+    CODENAMES(
+        id = "Codenames",
+        displayName = "Codenames",
+        isLowestScoreWins = false,
+        minPlayers = 2,
+        maxPlayers = 10,
+        description = "White Goblin Games spionagespel (Rood vs Blauw) met 5×5 sleutelkaart, zandloper & teamscorebord.",
+        iconName = "search"
     );
 
     companion object {

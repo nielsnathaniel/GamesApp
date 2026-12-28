@@ -572,6 +572,34 @@ val AllDisputeFaqs: List<DisputeFaqItem> = listOf(
         verdict = "✅ NEE! JE BLIJFT JE TEAM HELPEN",
         answer = "Bij 3 plankkaarten loop je van de plank en onthul je je geheime rol (Piraat of Muiter), maar je ligt niet uit het spel — je mag blijven meepraten en je team helpen winnen!",
         isVerdictAllowed = true
+    ),
+    DisputeFaqItem(
+        gameName = "Janken",
+        question = "Wat moet de volgende speler leggen als er een 5 wordt gespeeld?",
+        verdict = "⚖️ 5 OF LAGER!",
+        answer = "In Janken (999 Games) keert de 5 de regel tijdelijk om: de volgende speler moet een kaart van 5 of lager spelen (meerdere gelijke tegelijk mag ook).",
+        isVerdictAllowed = null
+    ),
+    DisputeFaqItem(
+        gameName = "Beverclan",
+        question = "Wint bij Beverclan net als bij Beverbende de laagste score?",
+        verdict = "⚖️ NEE! HOOGSTE SCORE WINT!",
+        answer = "In tegenstelling tot Beverbende wil je bij Beverclan juist de hoogste score: 3 gelijke geeft +15 bonus, 4 gelijke +25 bonus en 5 gelijke betekent DIRECTE WINST van het hele spel!",
+        isVerdictAllowed = null
+    ),
+    DisputeFaqItem(
+        gameName = "Codenames",
+        question = "Hoeveel woorden mag een team raden bij een hint zoals 'Ruimte 2'?",
+        verdict = "✅ MAXIMAAL 3 (GETAL + 1)",
+        answer = "Een team moet minstens 1 woord aanwijzen en mag maximaal het genoemde getal + 1 woorden aanwijzen om eventueel een gemist woord uit een eerdere ronde alsnog te raden.",
+        isVerdictAllowed = true
+    ),
+    DisputeFaqItem(
+        gameName = "Regenwormen",
+        question = "Wat voegt de optionele uitbreiding Regenwormen Extra toe?",
+        verdict = "⚖️ STENEN 11 & 13 + 5 SPECIALISTEN + 7 RAAF-FICHES",
+        answer = "Schakel Regenwormen Extra optioneel in bij de start: stenen 11 en 13 (elk 1 worm), 7 Raaf-wormfiches (+1 worm elk) en 5 specialisten (Kloek, Raaf, Wezel, Ingeblikte worm & Gouden steen).",
+        isVerdictAllowed = null
     )
 )
 

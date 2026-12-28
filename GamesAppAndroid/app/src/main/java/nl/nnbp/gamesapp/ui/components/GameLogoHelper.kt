@@ -67,6 +67,9 @@ fun getGameLogoResId(gameType: GameType): Int? {
         GameType.AMERIKAANS_JOKEREN -> R.drawable.game_amerikaansjokeren
         GameType.SCHOPPENVROUWEN -> R.drawable.game_schoppenvrouwen
         GameType.VERRADERS_AAN_BOORD -> R.drawable.game_verradersaanboord
+        GameType.JANKEN -> R.drawable.game_janken
+        GameType.BEVERCLAN -> R.drawable.game_beverclan
+        GameType.CODENAMES -> R.drawable.game_codenames
         else -> null
     }
 }
@@ -75,6 +78,7 @@ fun getGameLogoResIdByName(name: String): Int? {
     val norm = name.trim().lowercase().replace(" ", "")
     return when {
         norm.contains("balzak") -> R.drawable.game_balzakken
+        norm.contains("beverclan") -> R.drawable.game_beverclan
         norm.contains("bever") -> R.drawable.game_beverbende
         norm.contains("duizend") -> R.drawable.game_duizenden
         norm.contains("fifty") -> R.drawable.game_fiftyfifty
@@ -118,6 +122,8 @@ fun getGameLogoResIdByName(name: String): Int? {
         norm.contains("joker") -> R.drawable.game_jokeren
         norm.contains("schoppenvrouw") || norm.contains("hartenjag") -> R.drawable.game_schoppenvrouwen
         norm.contains("verrader") || norm.contains("muiter") -> R.drawable.game_verradersaanboord
+        norm.contains("janken") -> R.drawable.game_janken
+        norm.contains("codenames") || norm.contains("codename") -> R.drawable.game_codenames
         else -> null
     }
 }

@@ -48,7 +48,7 @@ struct GameRulesKnowledgeView: View {
         "Alle", "Beverbende", "Balzakken", "Regenwormen", "Love Letter",
         "Ticket to Ride", "30 Seconds", "Cranium", "Qwixx", "Duizenden", "Pig Hole", "Jatten", "Keezen",
         "Bokken Schieten", "Saboteur", "Valse Motten", "Lama Cadabra", "Monopoly Deal", "5 Torens",
-        "Wizard", "Take 5!", "L.A.M.A.", "Clever", "Catan", "Wingspan", "Weerwolven", "Kippen Schikken", "Flits", "Flip 7", "Jokeren", "Amerikaans Jokeren", "Schoppenvrouwen", "Verraders aan boord"
+        "Wizard", "Take 5!", "L.A.M.A.", "Clever", "Catan", "Wingspan", "Weerwolven", "Kippen Schikken", "Flits", "Flip 7", "Jokeren", "Amerikaans Jokeren", "Schoppenvrouwen", "Verraders aan boord", "Janken", "Beverclan", "Codenames"
     ]
 
     private let disputes: [RuleDisputeItem] = [
@@ -495,6 +495,34 @@ struct GameRulesKnowledgeView: View {
             verdict: "Nee! Je blijft je team helpen",
             verdictType: .allowed,
             explanation: "In Verraders aan boord (999 Games) onthul je bij 3 plankkaarten je geheime rol (Piraat of Muiter), maar je mag nog steeds meepraten en je team helpen om te winnen!"
+        ),
+        RuleDisputeItem(
+            game: "Janken",
+            question: "Wat moet de volgende speler leggen als er een 5 wordt gespeeld?",
+            verdict: "5 of LAGER!",
+            verdictType: .rule,
+            explanation: "In Janken (999 Games) draait de 5 de regel tijdelijk om: de volgende speler moet een kaart van 5 of lager spelen (en ook meerdere gelijke tegelijk mag!)."
+        ),
+        RuleDisputeItem(
+            game: "Beverclan",
+            question: "Wint bij Beverclan net als bij Beverbende de laagste score?",
+            verdict: "NEE! Bij Beverclan wint de HOOGSTE score!",
+            verdictType: .rule,
+            explanation: "In tegenstelling tot Beverbende wil je bij Beverclan juist zoveel mogelijk punten verzamelen: 3 gelijke geeft +15 bonus, 4 gelijke +25 bonus en 5 gelijke betekent DIRECTE WINST van het hele spel!"
+        ),
+        RuleDisputeItem(
+            game: "Codenames",
+            question: "Hoeveel woorden mag een team raden bij een hint zoals 'Ruimte 2'?",
+            verdict: "Maximaal 3 woorden (getal + 1)!",
+            verdictType: .allowed,
+            explanation: "Een team moet minstens 1 woord aanwijzen en mag maximaal het genoemde getal + 1 (dus 2 + 1 = 3) woorden aanwijzen om eventueel een gemist woord uit een eerdere ronde alsnog te raden."
+        ),
+        RuleDisputeItem(
+            game: "Regenwormen",
+            question: "Wat doet de optionele uitbreiding Regenwormen Extra?",
+            verdict: "Stenen 11 & 13, 5 specialisten & 7 Raaf-fiches (+1 worm)",
+            verdictType: .rule,
+            explanation: "Met Regenwormen Extra (aan te zetten in het setup-scherm) komen stenen 11 en 13 erbij, plus 5 speciale figuren (o.a. Kloek tegen stelen, Wezel voor 1× hergooien, Gouden steen als 9e dobbelsteen en Raaf voor +1 wormfiches)."
         )
     ]
 

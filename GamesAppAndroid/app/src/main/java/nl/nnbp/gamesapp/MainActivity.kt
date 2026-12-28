@@ -46,6 +46,9 @@ import nl.nnbp.gamesapp.ui.screens.games.nineninenine.NineNineNineBoardGameScree
 import nl.nnbp.gamesapp.ui.screens.games.nineninenine.KippenSchikkenScreen
 import nl.nnbp.gamesapp.ui.screens.games.nineninenine.FlitsScreen
 import nl.nnbp.gamesapp.ui.screens.games.nineninenine.VerradersAanBoordScreen
+import nl.nnbp.gamesapp.ui.screens.games.nineninenine.JankenScreen
+import nl.nnbp.gamesapp.ui.screens.games.nineninenine.BeverclanScreen
+import nl.nnbp.gamesapp.ui.screens.games.nineninenine.CodenamesScreen
 import nl.nnbp.gamesapp.ui.screens.games.flip7.Flip7Screen
 import nl.nnbp.gamesapp.ui.screens.games.classiccards.JokerenScreen
 import nl.nnbp.gamesapp.ui.screens.games.classiccards.AmerikaansJokerenScreen
@@ -282,6 +285,12 @@ fun GamesAppMainShell() {
                         SchoppenvrouwenScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                     GameType.VERRADERS_AAN_BOORD ->
                         VerradersAanBoordScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
+                    GameType.JANKEN ->
+                        JankenScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
+                    GameType.BEVERCLAN ->
+                        BeverclanScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
+                    GameType.CODENAMES ->
+                        CodenamesScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                 }
             }
         }

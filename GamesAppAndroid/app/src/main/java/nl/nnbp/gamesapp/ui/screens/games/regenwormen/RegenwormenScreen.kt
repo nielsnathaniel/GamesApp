@@ -53,12 +53,29 @@ val playerPalette = listOf(
 )
 
 fun getStoneWorms(stone: Int): Int = when (stone) {
+    11, 13 -> 1
     in 21..24 -> 1
     in 25..28 -> 2
     in 29..32 -> 3
     in 33..36 -> 4
     else -> 0
 }
+
+private data class RegenwormenSpecialist(
+    val id: String,
+    val emoji: String,
+    val name: String,
+    val startStone: Int,
+    val power: String
+)
+
+private val regenwormenSpecialists = listOf(
+    RegenwormenSpecialist("worm", "🪱", "Ingeblikte worm", 11, "Telt als +1 worm (5 pt)"),
+    RegenwormenSpecialist("kloek", "🐔", "Kloek", 21, "Blokkeert diefstal"),
+    RegenwormenSpecialist("raaf", "🐦‍⬛", "Raaf", 23, "Geeft +1 wormfiche"),
+    RegenwormenSpecialist("wezel", "🦡", "Wezel", 25, "1× hergooien per beurt"),
+    RegenwormenSpecialist("goud", "🎲", "Gouden steen", 27, "Gooi met 9 dobbelstenen")
+)
 
 data class RegenwormenTurnRecord(
     val turn: Int,
@@ -90,6 +107,7 @@ fun RegenwormenScreen(
     }
     var selectedPlayerCount by remember { mutableIntStateOf(3) }
     var gameMode by remember { mutableStateOf("beurt") } // "beurt", "stenen", "snel"
+    var useExpansion by remember { mutableStateOf(false) } // Optioneel: Regenwormen Extra
     var showTafelschikkingDialog by remember { mutableStateOf(false) }
 
     // Quick score screen navigation
@@ -111,6 +129,8 @@ fun RegenwormenScreen(
     var tableStones by remember { mutableStateOf((21..36).toMutableList()) }
     var flippedStones by remember { mutableStateOf(mutableSetOf<Int>()) }
     var playerStacks by remember { mutableStateOf(mutableListOf<MutableList<Int>>()) }
+    var raafFiches by remember { mutableStateOf(mutableListOf<Int>()) }
+    var specialistOwners by remember { mutableStateOf(mapOf<String, Int>()) }
     var selectedAssignPlayerIndex by remember { mutableIntStateOf(0) }
     var turnHistory by remember { mutableStateOf(mutableListOf<RegenwormenTurnRecord>()) }
     var showHistoryDialog by remember { mutableStateOf(false) }
@@ -122,20 +142,25 @@ fun RegenwormenScreen(
     var winnerPlayer by remember { mutableStateOf<String?>(null) }
 
     fun calculateWormsFor(index: Int): Int {
-        val stack = playerStacks.getOrNull(index) ?: return 0
-        return stack.sumOf { getStoneWorms(it) }
+        val stack = playerStacks.getOrNull(index) ?: emptyList()
+        val stoneWorms = stack.sumOf { getStoneWorms(it) }
+        val extraFiches = if (useExpansion) (raafFiches.getOrNull(index) ?: 0) else 0
+        return stoneWorms + extraFiches
     }
 
     fun saveDraft() {
         if (selectedPlayerNames.isEmpty() || !isGameStarted) return
         val scoreSummary = selectedPlayerNames.indices.joinToString(", ") { "${selectedPlayerNames[it]}:${calculateWormsFor(it)}" }
-        val summary = "${selectedPlayerNames.size} spelers • Stand: $scoreSummary"
+        val summary = "${selectedPlayerNames.size} spelers${if (useExpansion) " • Extra" else ""} • Stand: $scoreSummary"
         val state = mutableMapOf<String, String>()
         state["turnNumber"] = turnNumber.toString()
         state["activePlayerIndex"] = activePlayerIndex.toString()
         state["gameMode"] = gameMode
+        state["useExpansion"] = if (useExpansion) "1" else "0"
         state["tableStones"] = tableStones.joinToString(",")
         state["flippedStones"] = flippedStones.joinToString(",")
+        state["raafFiches"] = raafFiches.joinToString(",")
+        state["specialistOwners"] = specialistOwners.entries.joinToString(";") { "${it.key}:${it.value}" }
         for (i in selectedPlayerNames.indices) {
             state["stack_$i"] = (playerStacks.getOrNull(i) ?: emptyList()).joinToString(",")
         }
@@ -154,12 +179,30 @@ fun RegenwormenScreen(
             session.stateData["turnNumber"]?.toIntOrNull()?.let { turnNumber = it }
             session.stateData["activePlayerIndex"]?.toIntOrNull()?.let { activePlayerIndex = it }
             session.stateData["gameMode"]?.let { gameMode = it }
+            useExpansion = session.stateData["useExpansion"] == "1"
             session.stateData["tableStones"]?.let { t ->
                 tableStones = t.split(",").mapNotNull { it.toIntOrNull() }.toMutableList()
             }
             session.stateData["flippedStones"]?.let { f ->
                 flippedStones = f.split(",").mapNotNull { it.toIntOrNull() }.toMutableSet()
             }
+            val restoredFiches = session.stateData["raafFiches"]
+                ?.split(",")
+                ?.mapNotNull { it.toIntOrNull() }
+                ?.toMutableList()
+            raafFiches = if (restoredFiches != null && restoredFiches.size == selectedPlayerNames.size) {
+                restoredFiches
+            } else {
+                MutableList(selectedPlayerNames.size) { 0 }
+            }
+            val specMap = mutableMapOf<String, Int>()
+            session.stateData["specialistOwners"]?.split(";")?.forEach { entry ->
+                val parts = entry.split(":")
+                if (parts.size == 2) {
+                    parts[1].toIntOrNull()?.let { idx -> specMap[parts[0]] = idx }
+                }
+            }
+            specialistOwners = specMap
             val restoredStacks = mutableListOf<MutableList<Int>>()
             for (i in selectedPlayerNames.indices) {
                 val st = session.stateData["stack_$i"] ?: ""
@@ -268,6 +311,45 @@ fun RegenwormenScreen(
                         )
                     }
 
+                    // Optionele Uitbreiding: Regenwormen Extra
+                    item {
+                        AppCard {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("🐦‍⬛ Regenwormen Extra", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = AccentOrange.copy(alpha = 0.16f)
+                                        ) {
+                                            Text(
+                                                "OPTIONEEL",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = AccentOrange,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Text(
+                                        "Voegt stenen 11 & 13, de 5 specialisten (Ingeblikte worm, Kloek, Raaf, Wezel, Gouden steen) en 7 Raaf-wormfiches (+1 🪱) toe.",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                                    )
+                                }
+                                Switch(
+                                    checked = useExpansion,
+                                    onCheckedChange = { useExpansion = it }
+                                )
+                            }
+                        }
+                    }
+
                     item {
                         PlayerCountPicker(
                             minPlayers = 2,
@@ -366,9 +448,11 @@ fun RegenwormenScreen(
                             if (gameMode == "snel") {
                                 startQuickScoreGame = true
                             } else {
-                                tableStones = (21..36).toMutableList()
+                                tableStones = if (useExpansion) (listOf(11, 13) + (21..36)).toMutableList() else (21..36).toMutableList()
                                 flippedStones = mutableSetOf()
                                 playerStacks = selectedPlayerNames.indices.map { mutableListOf<Int>() }.toMutableList()
+                                raafFiches = MutableList(selectedPlayerNames.size) { 0 }
+                                specialistOwners = emptyMap()
                                 activePlayerIndex = (0 until selectedPlayerNames.size).random()
                                 turnNumber = 1
                                 turnHistory.clear()
@@ -378,14 +462,14 @@ fun RegenwormenScreen(
                         },
                         enabled = selectedPlayerNames.size >= 2,
                         colors = ButtonDefaults.buttonColors(containerColor = AccentOrange),
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        modifier = Modifier.fillMaxWidth().navigationBarsPadding().height(52.dp),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Text(
                             when (gameMode) {
                                 "snel" -> "⚡️ Snelle Eindscore Starten"
                                 "stenen" -> "🎲 Stenen Aanwijzen (${selectedPlayerNames.size} spelers)"
-                                else -> "🎮 Start Beurtbegeleider (${selectedPlayerNames.size} spelers)"
+                                else -> "🎮 Start Beurtbegeleider${if (useExpansion) " + Extra" else ""} (${selectedPlayerNames.size} spelers)"
                             },
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                         )
@@ -699,8 +783,8 @@ fun RegenwormenScreen(
                         }
 
                         item {
-                            SectionTitle(title = "Alle Stenen (21 t/m 36)")
-                            val allStones = 21..36
+                            val allStones = if (useExpansion) (listOf(11, 13) + (21..36)) else (21..36).toList()
+                            SectionTitle(title = if (useExpansion) "Alle Stenen (11, 13 & 21 t/m 36)" else "Alle Stenen (21 t/m 36)")
                             val rows = allStones.chunked(4)
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 rows.forEach { rowStones ->
@@ -736,6 +820,7 @@ fun RegenwormenScreen(
                                                             // Assign
                                                             playerStacks[selectedAssignPlayerIndex].add(stone)
                                                         }
+                                                        saveDraft()
                                                     }
                                                     .padding(vertical = 8.dp),
                                                 contentAlignment = Alignment.Center
@@ -750,6 +835,135 @@ fun RegenwormenScreen(
                                                         color = if (ownerIndex >= 0) ownerColor else Color.Gray
                                                     )
                                                 }
+                                            }
+                                        }
+                                        if (rowStones.size < 4) {
+                                            repeat(4 - rowStones.size) {
+                                                Spacer(modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Optionele Uitbreiding: Raaf-fiches (+1 worm) & 5 Specialisten
+                    if (useExpansion) {
+                        item {
+                            val totalUsedFiches = raafFiches.sum()
+                            AppCard {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("🐦‍⬛ Raaf-wormfiches (+1 🪱)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        Text(
+                                            "$totalUsedFiches / 7 uitgedeeld",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (totalUsedFiches >= 7) WarningRed else AccentOrange
+                                        )
+                                    }
+
+                                    selectedPlayerNames.forEachIndexed { idx, name ->
+                                        val count = raafFiches.getOrNull(idx) ?: 0
+                                        val pColor = playerPalette[idx % playerPalette.size]
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(pColor))
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text(name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                FilledTonalIconButton(
+                                                    onClick = {
+                                                        if (count > 0) {
+                                                            val list = raafFiches.toMutableList()
+                                                            while (list.size <= idx) list.add(0)
+                                                            list[idx] = count - 1
+                                                            raafFiches = list
+                                                            saveDraft()
+                                                        }
+                                                    },
+                                                    enabled = count > 0,
+                                                    modifier = Modifier.size(32.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                }
+                                                Text("$count 🪱", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                                FilledTonalIconButton(
+                                                    onClick = {
+                                                        if (totalUsedFiches < 7) {
+                                                            val list = raafFiches.toMutableList()
+                                                            while (list.size <= idx) list.add(0)
+                                                            list[idx] = count + 1
+                                                            raafFiches = list
+                                                            saveDraft()
+                                                        }
+                                                    },
+                                                    enabled = totalUsedFiches < 7,
+                                                    modifier = Modifier.size(32.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                                    Text("🎭 Specialisten (tik om eigenaar te wisselen)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    regenwormenSpecialists.forEach { spec ->
+                                        val ownerIdx = specialistOwners[spec.id]
+                                        val ownerLabel = if (ownerIdx != null && ownerIdx in selectedPlayerNames.indices) {
+                                            selectedPlayerNames[ownerIdx]
+                                        } else {
+                                            "Barbecue (steen ${spec.startStone})"
+                                        }
+                                        val ownerColor = if (ownerIdx != null) playerPalette[ownerIdx % playerPalette.size] else Color.Gray
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                                                .clickable {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    val nextOwner: Int? = when {
+                                                        ownerIdx == null -> 0
+                                                        ownerIdx + 1 < selectedPlayerNames.size -> ownerIdx + 1
+                                                        else -> null
+                                                    }
+                                                    val updated = specialistOwners.toMutableMap()
+                                                    if (nextOwner == null) updated.remove(spec.id) else updated[spec.id] = nextOwner
+                                                    specialistOwners = updated
+                                                    saveDraft()
+                                                }
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text("${spec.emoji} ${spec.name}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                                Text(spec.power, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = ownerColor.copy(alpha = 0.18f)
+                                            ) {
+                                                Text(
+                                                    ownerLabel,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = ownerColor,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                )
                                             }
                                         }
                                     }
@@ -768,7 +982,7 @@ fun RegenwormenScreen(
                         isGameOver = true
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = AccentOrange),
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().height(52.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Text("Spel Afronden & Uitslag Bekijken 🏆", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)

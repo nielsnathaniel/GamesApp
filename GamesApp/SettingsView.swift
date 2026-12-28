@@ -328,13 +328,13 @@ struct SettingsView: View {
                     HStack {
                         Text("Versie")
                         Spacer()
-                        Text("\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.7.0") (iOS 18+)")
+                        Text("\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.8.0") (iOS 18+)")
                             .foregroundColor(.secondary)
                     }
                     HStack {
                         Text("Ondersteunde Spellen")
                         Spacer()
-                        Text("47 spellen (+ 3 tools)")
+                        Text("50 spellen (+ 3 tools)")
                             .foregroundColor(.secondary)
                     }
                 }

@@ -610,7 +610,7 @@ final class LiveScoreboardManager: ObservableObject {
         let lowestGames = [
             "beverbende", "take 5", "l.a.m.a", "valse motten",
             "lama cadabra", "balzakken", "pig hole", "bokken schieten",
-            "jokeren", "schoppenvrouwen", "schoppen vrouwen"
+            "jokeren", "schoppenvrouwen", "schoppen vrouwen", "janken"
         ]
         return lowestGames.contains { lower.contains($0) }
     }

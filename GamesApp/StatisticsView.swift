@@ -81,7 +81,10 @@ struct StatisticsView: View {
         AppGameInfo(name: "Jokeren", assetName: "Jokeren", defaultIcon: "suit.club.fill", defaultColor: .green),
         AppGameInfo(name: "Amerikaans Jokeren", assetName: "AmerikaansJokeren", defaultIcon: "star.circle.fill", defaultColor: .indigo),
         AppGameInfo(name: "Schoppenvrouwen", assetName: "Schoppenvrouwen", defaultIcon: "suit.spade.fill", defaultColor: .purple),
-        AppGameInfo(name: "Verraders aan boord", assetName: "VerradersAanBoord", defaultIcon: "flag.2.crossed.fill", defaultColor: .orange)
+        AppGameInfo(name: "Verraders aan boord", assetName: "VerradersAanBoord", defaultIcon: "flag.2.crossed.fill", defaultColor: .orange),
+        AppGameInfo(name: "Janken", assetName: "Janken", defaultIcon: "flame.fill", defaultColor: .pink),
+        AppGameInfo(name: "Beverclan", assetName: "Beverclan", defaultIcon: "pawprint.fill", defaultColor: .brown),
+        AppGameInfo(name: "Codenames", assetName: "Codenames", defaultIcon: "magnifyingglass.circle.fill", defaultColor: .red)
     ]
 
     enum StatSegment: String, CaseIterable, Identifiable {

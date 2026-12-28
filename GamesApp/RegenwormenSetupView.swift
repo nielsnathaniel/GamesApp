@@ -21,6 +21,7 @@ struct RegenwormenSetupView: View {
     @State private var aantalSpelers: Int = 2
     @State private var spelers: [String] = Array(repeating: "", count: 7)
     @State private var spelmodus: RegenwormenGameMode = .eindstandStenen
+    @State private var gebruikUitbreiding: Bool = false
     @State private var showAlert = false
     @FocusState private var focusedField: Int?
 
@@ -72,6 +73,29 @@ struct RegenwormenSetupView: View {
                         .font(.caption2)
                         .foregroundColor(.secondary)
                         .padding(.horizontal)
+                }
+
+                // Optionele Uitbreiding (Regenwormen Extra)
+                if spelmodus != .snelleEindscore {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Toggle(isOn: $gebruikUitbreiding) {
+                            HStack(spacing: 8) {
+                                Text("✨").font(.title3)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Uitbreiding: Regenwormen Extra")
+                                        .font(.subheadline.bold())
+                                    Text("Stenen 11 & 13, 7 Raaf-fiches (+1 🪱) en 5 specialisten")
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                }
+                            }
+                        }
+                        .tint(.orange)
+                    }
+                    .padding(12)
+                    .background(Color(UIColor.secondarySystemBackground))
+                    .cornerRadius(12)
+                    .padding(.horizontal)
                 }
 
                 // Kies aantal spelers (2 t/m 7)
@@ -184,7 +208,8 @@ struct RegenwormenSetupView: View {
         } else {
             RegenwormenGameView(
                 spelers: trimmed.map { Player(name: $0) },
-                initialTab: spelmodus == .eindstandStenen ? .eindstand : .beurtInvoer
+                initialTab: spelmodus == .eindstandStenen ? .eindstand : .beurtInvoer,
+                gebruikUitbreiding: gebruikUitbreiding
             )
         }
     }

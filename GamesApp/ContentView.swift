@@ -98,7 +98,10 @@ struct ContentView: View {
         ("Jokeren", "Jokeren"),
         ("Amerikaans Jokeren", "AmerikaansJokeren"),
         ("Schoppenvrouwen", "Schoppenvrouwen"),
-        ("Verraders aan boord", "VerradersAanBoord")
+        ("Verraders aan boord", "VerradersAanBoord"),
+        ("Janken", "Janken"),
+        ("Beverclan", "Beverclan"),
+        ("Codenames", "Codenames")
     ]
 
     let tools: [(name: String, asset: String, subtitle: String)] = [
@@ -893,6 +896,9 @@ struct ContentView: View {
         case "Amerikaans Jokeren": return "star.circle.fill"
         case "Schoppenvrouwen": return "suit.spade.fill"
         case "Verraders aan boord": return "flag.2.crossed.fill"
+        case "Janken": return "flame.fill"
+        case "Beverclan": return "pawprint.fill"
+        case "Codenames": return "magnifyingglass.circle.fill"
         case "Wie begint?": return "hand.tap.fill"
         default: return "gamecontroller.fill"
         }
@@ -944,6 +950,9 @@ struct ContentView: View {
         case "Amerikaans Jokeren": return .indigo
         case "Schoppenvrouwen": return .purple
         case "Verraders aan boord": return .orange
+        case "Janken": return .pink
+        case "Beverclan": return .brown
+        case "Codenames": return .red
         case "Wie begint?": return .yellow
         default: return .green
         }
@@ -1046,6 +1055,12 @@ struct ContentView: View {
             SchoppenvrouwenSetupView()
         case "Verraders aan boord":
             VerradersSetupView()
+        case "Janken":
+            JankenSetupView()
+        case "Beverclan":
+            BeverclanSetupView()
+        case "Codenames":
+            CodenamesSetupView()
         case "Live Scorebord":
             LiveScoreboardHubView()
         case "Wie begint?":
@@ -1063,7 +1078,8 @@ struct ContentView: View {
         case "Regenwormen":
             RegenwormenGameView(
                 spelers: session.playerNames.map { Player(name: $0) },
-                initialTab: session.stateData["initialTab"] == "eindstand" ? .eindstand : .beurtInvoer
+                initialTab: session.stateData["initialTab"] == "eindstand" ? .eindstand : .beurtInvoer,
+                gebruikUitbreiding: session.stateData["gebruikUitbreiding"] == "1"
             )
         case "Pig Hole":
             PigHoleGameView(
@@ -1258,6 +1274,24 @@ struct ContentView: View {
             VerradersGameView(
                 spelers: session.playerNames,
                 doelPotjes: Int(session.stateData["doelPotjes"] ?? "3") ?? 3
+            )
+        case "Janken":
+            JankenGameView(
+                spelers: session.playerNames,
+                isCardValueMode: session.stateData["isCardValueMode"] == "1",
+                strafLimiet: Int(session.stateData["strafLimiet"] ?? "3") ?? 3
+            )
+        case "Beverclan":
+            BeverclanGameView(
+                spelers: session.playerNames,
+                doelRondes: Int(session.stateData["doelRondes"] ?? "4") ?? 4
+            )
+        case "Codenames":
+            CodenamesGameView(
+                teamRedName: session.playerNames.first ?? "Team Rood",
+                teamBlueName: session.playerNames.dropFirst().first ?? "Team Blauw",
+                doelWins: Int(session.stateData["doelWins"] ?? "2") ?? 2,
+                timerSeconds: Int(session.stateData["timerSeconds"] ?? "90") ?? 90
             )
         default:
             destinationView(for: session.gameName)

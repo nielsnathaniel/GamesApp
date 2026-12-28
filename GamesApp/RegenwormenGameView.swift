@@ -52,6 +52,7 @@ enum RegenwormenViewTab: String, CaseIterable, Identifiable {
 
 struct RegenwormenGameView: View {
     var spelers: [Player]
+    let gebruikUitbreiding: Bool
 
     @ObservedObject private var scoreManager = ScoreManager.shared
     @ObservedObject private var activeGameManager = ActiveGameManager.shared
@@ -66,13 +67,17 @@ struct RegenwormenGameView: View {
     @State private var actieveSpelerIndex: Int = 0
     @State private var beurtNummer: Int = 1
 
-    // Staat van de stenen (21..36)
+    // Staat van de stenen (21..36, of bij uitbreiding: 11, 13, 21..36)
     // Tafelstenen: stenen die nog open op de barbecue liggen (gesorteerd)
-    @State private var tafelStenen: [Int] = Array(21...36)
+    @State private var tafelStenen: [Int]
     // Omgedraaide stenen: stenen die na een mislukte worp omgedraaid zijn (uit het spel)
     @State private var omgedraaideStenen: Set<Int> = []
     // Stapel stenen per speler (onderste steen op index 0, bovenste steen op .last)
     @State private var spelerStapels: [[Int]]
+    // Uitbreiding: Raaf-regenwormfiches (+1 worm elk, max 7 totaal) per speler
+    @State private var raafFiches: [Int]
+    // Uitbreiding: Eigenaar per specialist (index in spelers, of nil = op barbecue)
+    @State private var specialistOwners: [String: Int] = [:]
 
     // Geschiedenis van beurten (voor herstel en grafiek)
     @State private var geschiedenis: [RegenwormenTurnSnapshot] = []
@@ -100,30 +105,51 @@ struct RegenwormenGameView: View {
         Color(red: 1.00, green: 0.78, blue: 0.15)  // Amber / Sun Yellow
     ]
 
-    init(spelers: [Player], initialTab: RegenwormenViewTab = .beurtInvoer) {
+    init(spelers: [Player], initialTab: RegenwormenViewTab = .beurtInvoer, gebruikUitbreiding: Bool = false) {
         self.spelers = spelers
+        self.gebruikUitbreiding = gebruikUitbreiding
         _geselecteerdeTab = State(initialValue: initialTab)
+        _tafelStenen = State(initialValue: gebruikUitbreiding ? ([11, 13] + Array(21...36)) : Array(21...36))
         _spelerStapels = State(initialValue: Array(repeating: [Int](), count: spelers.count))
+        _raafFiches = State(initialValue: Array(repeating: 0, count: spelers.count))
     }
+
+    private var alleSpelStenen: [Int] {
+        gebruikUitbreiding ? ([11, 13] + Array(21...36)) : Array(21...36)
+    }
+
+    private var totaalUitgedeeldeRaafFiches: Int {
+        raafFiches.reduce(0, +)
+    }
+
+    private let uitbreidingSpecialisten: [(id: String, emoji: String, naam: String, startSteen: Int, kracht: String)] = [
+        ("worm", "🪱", "Ingeblikte worm", 11, "Telt als +1 worm (5 pt)"),
+        ("kloek", "🐔", "Kloek", 21, "Blokkeert diefstal"),
+        ("raaf", "🐦‍⬛", "Raaf", 23, "Geeft +1 wormfiche"),
+        ("wezel", "🦡", "Wezel", 25, "1× hergooien per beurt"),
+        ("goud", "🎲", "Gouden steen", 27, "Gooi met 9 dobbelstenen")
+    ]
 
     private func kleur(voor spelerIndex: Int) -> Color {
         spelerKleuren[spelerIndex % spelerKleuren.count]
     }
 
-    // Wormwaarde per steen (21..36)
+    // Wormwaarde per steen (11, 13 en 21..36)
     private func wormen(voor steenNummer: Int) -> Int {
         switch steenNummer {
-        case 21...24: return 1
+        case 11, 13, 21...24: return 1
         case 25...28: return 2
         case 29...32: return 3
         default: return 4
         }
     }
 
-    // Totaal aantal wormen voor een speler
+    // Totaal aantal wormen voor een speler (incl. optionele Raaf-fiches uit uitbreiding)
     private func totaleWormen(voor spelerIndex: Int) -> Int {
         guard spelerIndex < spelerStapels.count else { return 0 }
-        return spelerStapels[spelerIndex].reduce(0) { $0 + wormen(voor: $1) }
+        let steenWormen = spelerStapels[spelerIndex].reduce(0) { $0 + wormen(voor: $1) }
+        let extraFiches = (gebruikUitbreiding && raafFiches.indices.contains(spelerIndex)) ? raafFiches[spelerIndex] : 0
+        return steenWormen + extraFiches
     }
 
     // Eigenaar van een steen (speler-index + of het de bovenste steen is)
@@ -196,6 +222,11 @@ struct RegenwormenGameView: View {
                     beurtInvoerView
                 case .eindstand:
                     eindstandStenenView
+                }
+
+                // Optionele Uitbreiding: Raaf-fiches (+1 worm) & 5 Specialisten
+                if gebruikUitbreiding {
+                    regenwormenUitbreidingSection
                 }
 
                 Spacer(minLength: 16)
@@ -563,10 +594,10 @@ struct RegenwormenGameView: View {
                 .transition(.opacity)
             }
 
-            // Stenen Raster (21 t/m 36)
+            // Stenen Raster (21 t/m 36, of 11, 13 & 21 t/m 36 bij uitbreiding)
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Label("Regenwormen Stenen (21 t/m 36)", systemImage: "square.grid.4x4.fill")
+                    Label(gebruikUitbreiding ? "Regenwormen Stenen (11, 13 & 21–36)" : "Regenwormen Stenen (21 t/m 36)", systemImage: "square.grid.4x4.fill")
                         .font(.headline)
                         .foregroundColor(.orange)
                     Spacer()
@@ -577,7 +608,7 @@ struct RegenwormenGameView: View {
                 .padding(.horizontal)
 
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-                    ForEach(21...36, id: \.self) { nummer in
+                    ForEach(alleSpelStenen, id: \.self) { nummer in
                         let info = eigenaar(van: nummer)
                         let wCount = wormen(voor: nummer)
 
@@ -1216,14 +1247,137 @@ struct RegenwormenGameView: View {
     }
 
     private func resetGame() {
-        tafelStenen = Array(21...36)
+        tafelStenen = alleSpelStenen
         omgedraaideStenen.removeAll()
         spelerStapels = Array(repeating: [Int](), count: spelers.count)
+        raafFiches = Array(repeating: 0, count: spelers.count)
+        specialistOwners.removeAll()
         geschiedenis.removeAll()
         actieveSpelerIndex = 0
         beurtNummer = 1
         laatsteMelding = nil
         activeGameManager.clearActiveGame()
+    }
+
+    private var regenwormenUitbreidingSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Regenwormen Extra (Uitbreiding)", systemImage: "sparkles")
+                    .font(.headline)
+                    .foregroundColor(.orange)
+                Spacer()
+                Text("Raaf-fiches: \(totaalUitgedeeldeRaafFiches)/7")
+                    .font(.caption.bold())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color.orange.opacity(0.16))
+                    .foregroundColor(.orange)
+                    .cornerRadius(8)
+            }
+
+            // 1. Raaf-regenwormfiches (+1 worm elk) per speler
+            VStack(spacing: 8) {
+                ForEach(spelers.indices, id: \.self) { idx in
+                    HStack {
+                        Circle()
+                            .fill(kleur(voor: idx))
+                            .frame(width: 10, height: 10)
+                        Text(spelers[idx].name)
+                            .font(.subheadline.bold())
+                        Spacer()
+                        Text("🐦‍⬛ +\(raafFiches[idx]) 🪱")
+                            .font(.caption.bold())
+                            .foregroundColor(raafFiches[idx] > 0 ? .orange : .secondary)
+                        Button(action: {
+                            HapticManager.shared.light()
+                            if raafFiches[idx] > 0 {
+                                raafFiches[idx] -= 1
+                                saveDraft()
+                            }
+                        }) {
+                            Image(systemName: "minus.circle.fill")
+                                .foregroundColor(raafFiches[idx] > 0 ? .red.opacity(0.8) : .gray.opacity(0.3))
+                                .font(.title3)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button(action: {
+                            HapticManager.shared.light()
+                            if totaalUitgedeeldeRaafFiches < 7 {
+                                raafFiches[idx] += 1
+                                saveDraft()
+                            }
+                        }) {
+                            Image(systemName: "plus.circle.fill")
+                                .foregroundColor(totaalUitgedeeldeRaafFiches < 7 ? .orange : .gray.opacity(0.3))
+                                .font(.title3)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            Divider()
+
+            // 2. 5 Specialisten (tik om te wisselen tussen barbecue en spelers)
+            Text("5 Specialisten (tik om eigenaar te wisselen)")
+                .font(.caption.bold())
+                .foregroundColor(.secondary)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(uitbreidingSpecialisten, id: \.id) { spec in
+                        let ownerIdx = specialistOwners[spec.id]
+                        let ownerLabel: String = {
+                            if let oi = ownerIdx, spelers.indices.contains(oi) {
+                                return spelers[oi].name
+                            }
+                            return "Op steen \(spec.startSteen)"
+                        }()
+                        let tint = ownerIdx.map { kleur(voor: $0) } ?? Color.orange
+
+                        Button(action: {
+                            HapticManager.shared.light()
+                            if let current = specialistOwners[spec.id] {
+                                if current + 1 < spelers.count {
+                                    specialistOwners[spec.id] = current + 1
+                                } else {
+                                    specialistOwners.removeValue(forKey: spec.id)
+                                }
+                            } else if !spelers.isEmpty {
+                                specialistOwners[spec.id] = 0
+                            }
+                        }) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                HStack(spacing: 4) {
+                                    Text(spec.emoji)
+                                    Text(spec.naam).font(.caption.bold())
+                                }
+                                Text(spec.kracht)
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                                    .lineLimit(1)
+                                Text(ownerLabel)
+                                    .font(.caption2.bold())
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(ownerIdx != nil ? tint : Color.gray.opacity(0.18))
+                                    .foregroundColor(ownerIdx != nil ? .white : .primary)
+                                    .cornerRadius(6)
+                            }
+                            .padding(10)
+                            .background(Color(UIColor.tertiarySystemGroupedBackground))
+                            .cornerRadius(12)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .background(Color(UIColor.secondarySystemGroupedBackground))
+        .cornerRadius(16)
+        .padding(.horizontal)
     }
 
     // MARK: - Draft / Lopend Spel Bewaren
@@ -1237,6 +1391,8 @@ struct RegenwormenGameView: View {
         state["actieveSpelerIndex"] = "\(actieveSpelerIndex)"
         state["tafelStenen"] = tafelStenen.map { "\($0)" }.joined(separator: ",")
         state["omgedraaideStenen"] = Array(omgedraaideStenen).map { "\($0)" }.joined(separator: ",")
+        state["gebruikUitbreiding"] = gebruikUitbreiding ? "1" : "0"
+        state["raafFiches"] = raafFiches.map { "\($0)" }.joined(separator: ",")
 
         for i in spelers.indices {
             state["stapel_\(i)"] = spelerStapels[i].map { "\($0)" }.joined(separator: ",")
@@ -1280,6 +1436,12 @@ struct RegenwormenGameView: View {
         }
         if hersteldeStapels.count == spelers.count {
             self.spelerStapels = hersteldeStapels
+        }
+        if let rf = draft.stateData["raafFiches"] {
+            let parsed = rf.split(separator: ",").compactMap { Int($0) }
+            if parsed.count == spelers.count {
+                self.raafFiches = parsed
+            }
         }
     }
 

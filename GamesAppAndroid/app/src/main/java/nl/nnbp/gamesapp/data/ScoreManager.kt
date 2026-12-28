@@ -616,7 +616,8 @@ class ScoreManager private constructor(private val context: Context) {
                 name == "l.a.m.a." || name == "lama" ||
                 name == "take 5!" || name == "take 5" || name == "take5" ||
                 name == "jokeren" || name == "amerikaans jokeren" ||
-                name == "schoppenvrouwen" || name == "schoppen vrouwen"
+                name == "schoppenvrouwen" || name == "schoppen vrouwen" ||
+                name == "janken"
     }
 
     fun matchesGameName(a: String, b: String): Boolean {
