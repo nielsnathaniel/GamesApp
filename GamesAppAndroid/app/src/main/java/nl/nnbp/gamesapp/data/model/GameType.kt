@@ -422,6 +422,15 @@ enum class GameType(
         maxPlayers = 6,
         description = "Slagenspel (Hartenjagen): ontwijk ♠V, ♥ en ♣B of haal een Mars — laagste score wint!",
         iconName = "style"
+    ),
+    VERRADERS_AAN_BOORD(
+        id = "Verraders aan boord",
+        displayName = "Verraders aan boord",
+        isLowestScoreWins = false,
+        minPlayers = 3,
+        maxPlayers = 8,
+        description = "999 Games bluf- en deductiespel: vul de schatkist als Piraten of saboteer als Muiter!",
+        iconName = "flag"
     );
 
     companion object {

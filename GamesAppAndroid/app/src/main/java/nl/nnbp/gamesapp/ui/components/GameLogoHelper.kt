@@ -66,6 +66,7 @@ fun getGameLogoResId(gameType: GameType): Int? {
         GameType.JOKEREN -> R.drawable.game_jokeren
         GameType.AMERIKAANS_JOKEREN -> R.drawable.game_amerikaansjokeren
         GameType.SCHOPPENVROUWEN -> R.drawable.game_schoppenvrouwen
+        GameType.VERRADERS_AAN_BOORD -> R.drawable.game_verradersaanboord
         else -> null
     }
 }
@@ -116,6 +117,7 @@ fun getGameLogoResIdByName(name: String): Int? {
         norm.contains("amerikaansjoker") -> R.drawable.game_amerikaansjokeren
         norm.contains("joker") -> R.drawable.game_jokeren
         norm.contains("schoppenvrouw") || norm.contains("hartenjag") -> R.drawable.game_schoppenvrouwen
+        norm.contains("verrader") || norm.contains("muiter") -> R.drawable.game_verradersaanboord
         else -> null
     }
 }

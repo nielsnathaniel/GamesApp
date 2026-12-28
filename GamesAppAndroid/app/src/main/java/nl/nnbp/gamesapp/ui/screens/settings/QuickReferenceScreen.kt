@@ -278,6 +278,17 @@ private val quickReferenceEntries: List<QuickReferenceEntry> = listOf(
         )
     ),
     QuickReferenceEntry(
+        title = "Verraders aan boord",
+        players = "3–8 spelers",
+        scoreType = "Teamwinst (Piraten vs Muiters)",
+        rules = listOf(
+            "Officiële 999 Games opstelling: 3–5 spelers = 1 Muiter; 6–8 spelers = 2 Muiters. Schatkist-doel: 3→5, 4→8, 5→11, 6→14, 7→17, 8→20 goudstukken.",
+            "Plankkaarten in stapel: 12 (3 sp) oplopend met +2 per extra speler tot 22 (8 sp).",
+            "Leg in je beurt een buitkaart gedekt in de schatkist (en bluf of vertel de waarde) óf speel een actiekaart.",
+            "Bij 3 plankkaarten ga je overboord en onthul je jouw geheime rol — maar je blijft je team helpen!"
+        )
+    ),
+    QuickReferenceEntry(
         title = "Flits",
         players = "3–6 spelers",
         scoreType = "Eerste bij 3 punten wint",

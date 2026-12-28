@@ -48,7 +48,7 @@ struct GameRulesKnowledgeView: View {
         "Alle", "Beverbende", "Balzakken", "Regenwormen", "Love Letter",
         "Ticket to Ride", "30 Seconds", "Cranium", "Qwixx", "Duizenden", "Pig Hole", "Jatten", "Keezen",
         "Bokken Schieten", "Saboteur", "Valse Motten", "Lama Cadabra", "Monopoly Deal", "5 Torens",
-        "Wizard", "Take 5!", "L.A.M.A.", "Clever", "Catan", "Wingspan", "Weerwolven", "Kippen Schikken", "Flits", "Flip 7", "Jokeren", "Amerikaans Jokeren", "Schoppenvrouwen"
+        "Wizard", "Take 5!", "L.A.M.A.", "Clever", "Catan", "Wingspan", "Weerwolven", "Kippen Schikken", "Flits", "Flip 7", "Jokeren", "Amerikaans Jokeren", "Schoppenvrouwen", "Verraders aan boord"
     ]
 
     private let disputes: [RuleDisputeItem] = [
@@ -488,6 +488,13 @@ struct GameRulesKnowledgeView: View {
             verdict: "Schoppenvrouwen = strafpunten ontwijken (laagste wint)!",
             verdictType: .rule,
             explanation: "Bij Duizenden verzamel je combinaties om als eerste 1000 punten te halen. Schoppenvrouwen (Hartenjagen) is een slagenspel waarbij je juist ♠V, ♥ en (in NL) ♣B wilt vermijden — behalve als je ze állemaal haalt (Mars)!"
+        ),
+        RuleDisputeItem(
+            game: "Verraders aan boord",
+            question: "Ben je helemaal uitgeschakeld als je 3 plankkaarten krijgt en overboord gaat?",
+            verdict: "Nee! Je blijft je team helpen",
+            verdictType: .allowed,
+            explanation: "In Verraders aan boord (999 Games) onthul je bij 3 plankkaarten je geheime rol (Piraat of Muiter), maar je mag nog steeds meepraten en je team helpen om te winnen!"
         )
     ]
 

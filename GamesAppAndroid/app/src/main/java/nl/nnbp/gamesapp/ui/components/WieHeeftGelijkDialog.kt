@@ -565,6 +565,13 @@ val AllDisputeFaqs: List<DisputeFaqItem> = listOf(
         verdict = "⚖️ SCHOPPENVROUWEN = STRAFPUNTEN ONTWIJKEN",
         answer = "Bij Duizenden scoor je punten richting 1000. Bij Schoppenvrouwen (Hartenjagen) ontwijk je ♠V, ♥ en ♣B zodat je de laagste score houdt — behalve als je álle strafkaarten in één ronde haalt (Mars)!",
         isVerdictAllowed = null
+    ),
+    DisputeFaqItem(
+        gameName = "Verraders aan boord",
+        question = "Ben je helemaal uitgeschakeld als je 3 plankkaarten krijgt en overboord gaat?",
+        verdict = "✅ NEE! JE BLIJFT JE TEAM HELPEN",
+        answer = "Bij 3 plankkaarten loop je van de plank en onthul je je geheime rol (Piraat of Muiter), maar je ligt niet uit het spel — je mag blijven meepraten en je team helpen winnen!",
+        isVerdictAllowed = true
     )
 )
 

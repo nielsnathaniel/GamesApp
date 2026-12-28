@@ -97,7 +97,8 @@ struct ContentView: View {
         ("Flip 7", "Flip7"),
         ("Jokeren", "Jokeren"),
         ("Amerikaans Jokeren", "AmerikaansJokeren"),
-        ("Schoppenvrouwen", "Schoppenvrouwen")
+        ("Schoppenvrouwen", "Schoppenvrouwen"),
+        ("Verraders aan boord", "VerradersAanBoord")
     ]
 
     let tools: [(name: String, asset: String, subtitle: String)] = [
@@ -891,6 +892,7 @@ struct ContentView: View {
         case "Jokeren": return "suit.club.fill"
         case "Amerikaans Jokeren": return "star.circle.fill"
         case "Schoppenvrouwen": return "suit.spade.fill"
+        case "Verraders aan boord": return "flag.2.crossed.fill"
         case "Wie begint?": return "hand.tap.fill"
         default: return "gamecontroller.fill"
         }
@@ -941,6 +943,7 @@ struct ContentView: View {
         case "Jokeren": return .green
         case "Amerikaans Jokeren": return .indigo
         case "Schoppenvrouwen": return .purple
+        case "Verraders aan boord": return .orange
         case "Wie begint?": return .yellow
         default: return .green
         }
@@ -1041,6 +1044,8 @@ struct ContentView: View {
             AmerikaansJokerenSetupView()
         case "Schoppenvrouwen":
             SchoppenvrouwenSetupView()
+        case "Verraders aan boord":
+            VerradersSetupView()
         case "Live Scorebord":
             LiveScoreboardHubView()
         case "Wie begint?":
@@ -1248,6 +1253,11 @@ struct ContentView: View {
                 variant: SchoppenvrouwenVariant(rawValue: session.stateData["variant"] ?? "") ?? .nederlands15,
                 gebruikLimiet: session.stateData["gebruikLimiet"] != "0",
                 strafLimiet: Int(session.stateData["strafLimiet"] ?? "50") ?? 50
+            )
+        case "Verraders aan boord":
+            VerradersGameView(
+                spelers: session.playerNames,
+                doelPotjes: Int(session.stateData["doelPotjes"] ?? "3") ?? 3
             )
         default:
             destinationView(for: session.gameName)

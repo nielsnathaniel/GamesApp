@@ -45,6 +45,7 @@ import nl.nnbp.gamesapp.ui.screens.games.nineninenine.NineNineNineDiceGameScreen
 import nl.nnbp.gamesapp.ui.screens.games.nineninenine.NineNineNineBoardGameScreen
 import nl.nnbp.gamesapp.ui.screens.games.nineninenine.KippenSchikkenScreen
 import nl.nnbp.gamesapp.ui.screens.games.nineninenine.FlitsScreen
+import nl.nnbp.gamesapp.ui.screens.games.nineninenine.VerradersAanBoordScreen
 import nl.nnbp.gamesapp.ui.screens.games.flip7.Flip7Screen
 import nl.nnbp.gamesapp.ui.screens.games.classiccards.JokerenScreen
 import nl.nnbp.gamesapp.ui.screens.games.classiccards.AmerikaansJokerenScreen
@@ -279,6 +280,8 @@ fun GamesAppMainShell() {
                         AmerikaansJokerenScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                     GameType.SCHOPPENVROUWEN ->
                         SchoppenvrouwenScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
+                    GameType.VERRADERS_AAN_BOORD ->
+                        VerradersAanBoordScreen(onNavigateBack = { navController.popBackStack() }, autoResume = resume)
                 }
             }
         }
