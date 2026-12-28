@@ -89,9 +89,14 @@ struct RegenwormenGameView: View {
     @State private var specialistOwners: [String: Int] = [:]
     // Uitbreiding: Op welke barbecue-steen staat elk dier nu (start: 11, 21, 23, 25, 27)
     @State private var specialistOnStone: [String: Int]
-    // Uitbreiding: Prompt om de Raaf na het pakken op een vrije steen te zetten
-    @State private var showRaafVerplaatsSheet: Bool = false
-    @State private var raafVerplaatsSpelerNaam: String = ""
+    // Uitbreiding: Algemene "Verplaats dier"-sheet voor alle 5 specialisten
+    @State private var moveSpecialistId: String? = nil
+    // Uitbreiding: Keuze bij 2e specialist (max 1 tegelijk)
+    @State private var pendingSpecialistChoice: (spelerIndex: Int, oudId: String, nieuwId: String, steenNummer: Int?, targetStealIdx: Int?)? = nil
+    @State private var showSpecialistChoiceDialog: Bool = false
+    // Uitbreiding: Keuze bij aanval op speler met 🐔 Kloek
+    @State private var pendingKloekAttack: (targetIndex: Int, beschermdeSteen: Int)? = nil
+    @State private var showKloekAttackDialog: Bool = false
 
     // Geschiedenis van beurten (voor herstel en grafiek)
     @State private var geschiedenis: [RegenwormenTurnSnapshot] = []
@@ -181,16 +186,15 @@ struct RegenwormenGameView: View {
         gebruikUitbreiding && specialistOwners["kloek"] == spelerIndex
     }
 
-    /// Vrije open stenen op de barbecue (waar nog geen ander dier op staat)
+    /// Vrije open stenen op de barbecue (NOOIT 2 dieren op 1 steen!)
     private func vrijeBarbecueStenen(exclusief specialistId: String? = nil) -> [Int] {
         let bezet = Set(specialistOnStone.compactMap { (key, val) in
             key == specialistId ? nil : val
         })
-        let vrij = tafelStenen.filter { !bezet.contains($0) }.sorted()
-        return vrij.isEmpty ? tafelStenen.sorted() : vrij
+        return tafelStenen.filter { !bezet.contains($0) }.sorted()
     }
 
-    /// Zet een specialist terug op de laagste vrije open steen op de barbecue
+    /// Zet een specialist terug op de laagste vrije open steen op de barbecue (of uit het spel als geen vrije steen over is)
     @discardableResult
     private func plaatsSpecialistOpLaagsteVrijeSteen(_ id: String) -> Int? {
         specialistOwners.removeValue(forKey: id)
@@ -203,17 +207,40 @@ struct RegenwormenGameView: View {
         }
     }
 
-    /// Geeft een specialist aan een speler; heeft die speler er al 1, dan gaat de oude terug naar de barbecue
+    /// Geeft een specialist aan een speler; heeft die speler er al 1, dan gaat de oude terug naar de laagste vrije steen
+    @discardableResult
     private func geefSpecialistAanSpeler(_ id: String, spelerIndex: Int) -> String? {
         specialistOnStone.removeValue(forKey: id)
         var extraMelding: String? = nil
         if let huidige = specialistVanSpeler(spelerIndex), huidige.id != id {
             if let terugSteen = plaatsSpecialistOpLaagsteVrijeSteen(huidige.id) {
-                extraMelding = "\(huidige.emoji) \(huidige.naam) terug op steen \(terugSteen)"
+                extraMelding = "\(huidige.emoji) \(huidige.naam) → steen \(terugSteen)"
+            } else {
+                extraMelding = "\(huidige.emoji) \(huidige.naam) uit spel"
             }
         }
         specialistOwners[id] = spelerIndex
         return extraMelding
+    }
+
+    /// Houdt de laatste beurt-snapshot synchroon bij handmatige verplaatsingen
+    private func syncLastSnapshotSpecialists() {
+        guard !geschiedenis.isEmpty else { return }
+        let last = geschiedenis[geschiedenis.count - 1]
+        geschiedenis[geschiedenis.count - 1] = RegenwormenTurnSnapshot(
+            id: last.id,
+            beurtNummer: last.beurtNummer,
+            spelerIndex: last.spelerIndex,
+            spelerNaam: last.spelerNaam,
+            actieOmschrijving: last.actieOmschrijving,
+            tafelStenen: tafelStenen,
+            omgedraaideStenen: omgedraaideStenen,
+            spelerStapels: spelerStapels,
+            scoresNaBeurt: spelers.indices.map { totaleWormen(voor: $0) },
+            raafFiches: raafFiches,
+            specialistOwners: specialistOwners,
+            specialistOnStone: specialistOnStone
+        )
     }
 
     private func kleur(voor spelerIndex: Int) -> Color {
@@ -437,8 +464,60 @@ struct RegenwormenGameView: View {
                 Text("\(actieveSpeler.name) heeft geen stenen. De hoogste open steen op tafel wordt omgedraaid.")
             }
         }
-        .sheet(isPresented: $showRaafVerplaatsSheet) {
-            raafVerplaatsSheetView
+        .sheet(isPresented: Binding(
+            get: { moveSpecialistId != nil },
+            set: { if !$0 { moveSpecialistId = nil } }
+        )) {
+            if let specId = moveSpecialistId {
+                moveSpecialistSheetView(specId: specId)
+            }
+        }
+        .confirmationDialog(
+            "Max. 1 specialist! Welke wil je houden?",
+            isPresented: $showSpecialistChoiceDialog,
+            titleVisibility: .visible
+        ) {
+            if let choice = pendingSpecialistChoice,
+               let oud = specialistInfo(for: choice.oudId),
+               let nieuw = specialistInfo(for: choice.nieuwId) {
+                Button("Behoud \(nieuw.emoji) \(nieuw.naam) (\(oud.emoji) → barbecue)") {
+                    voltooiSpecialistKeuze(choice: choice, houdNieuwe: true)
+                }
+                Button("Behoud \(oud.emoji) \(oud.naam) (\(nieuw.emoji) → barbecue)") {
+                    voltooiSpecialistKeuze(choice: choice, houdNieuwe: false)
+                }
+            }
+            Button("Annuleren", role: .cancel) {
+                pendingSpecialistChoice = nil
+            }
+        } message: {
+            if let choice = pendingSpecialistChoice,
+               let oud = specialistInfo(for: choice.oudId),
+               let nieuw = specialistInfo(for: choice.nieuwId),
+               spelers.indices.contains(choice.spelerIndex) {
+                Text("\(spelers[choice.spelerIndex].name) heeft al \(oud.emoji) \(oud.naam) en krijgt \(nieuw.emoji) \(nieuw.naam). Kies welke specialist je houdt; de andere gaat naar de laagste vrije open steen op tafel.")
+            }
+        }
+        .confirmationDialog(
+            "🐔 Kloek beschermt deze steen!",
+            isPresented: $showKloekAttackDialog,
+            titleVisibility: .visible
+        ) {
+            if let attack = pendingKloekAttack, spelers.indices.contains(attack.targetIndex) {
+                Button("🐔 Kloek terug op barbecue (steen \(attack.beschermdeSteen) blijft veilig)") {
+                    handelKloekAanvalAf(targetIndex: attack.targetIndex, beschermdeSteen: attack.beschermdeSteen, neemKloekOver: false)
+                }
+                Button("🐔 \(actieveSpeler.name) pakt Kloek af (steen \(attack.beschermdeSteen) blijft veilig)") {
+                    handelKloekAanvalAf(targetIndex: attack.targetIndex, beschermdeSteen: attack.beschermdeSteen, neemKloekOver: true)
+                }
+            }
+            Button("Annuleren", role: .cancel) {
+                pendingKloekAttack = nil
+            }
+        } message: {
+            if let attack = pendingKloekAttack, spelers.indices.contains(attack.targetIndex) {
+                Text("De bovenste steen (\(attack.beschermdeSteen)) van \(spelers[attack.targetIndex].name) blijft veilig liggen. Kies wat er met de Kloek gebeurt.")
+            }
         }
         .confirmationDialog(
             "Beurt herstellen?",
@@ -1156,10 +1235,11 @@ struct RegenwormenGameView: View {
                                     } else if heeftBeschermendeKloek {
                                         Button(action: {
                                             HapticManager.shared.medium()
-                                            steelKloekVanMedespeler(van: otherIdx, beschermdeSteen: steen)
+                                            pendingKloekAttack = (targetIndex: otherIdx, beschermdeSteen: steen)
+                                            showKloekAttackDialog = true
                                         }) {
                                             VStack(spacing: 2) {
-                                                Text("🐔 Pak Kloek")
+                                                Text("🐔 Kloek")
                                                     .font(.caption.bold())
                                                     .foregroundColor(.white)
                                                 Text("Steen \(steen) veilig!")
@@ -1307,45 +1387,91 @@ struct RegenwormenGameView: View {
     private func pakSteenVanTafel(_ nummer: Int) {
         HapticManager.shared.medium()
 
-        // 1. Check of er een uitbreiding-specialist op deze steen staat
         let dierOpSteen = specialistOpSteen(nummer)
 
-        // 2. Verwijder van tafel & leg bovenop stapel van actieve speler
+        // Als de speler al een andere specialist bezit en een nieuwe specialist (niet de Raaf) pakt:
+        // laat de speler ZELF kiezen welke specialist hij houdt!
+        if let dier = dierOpSteen,
+           dier.id != "raaf",
+           let huidige = specialistVanSpeler(actieveSpelerIndex),
+           huidige.id != dier.id {
+            pendingSpecialistChoice = (
+                spelerIndex: actieveSpelerIndex,
+                oudId: huidige.id,
+                nieuwId: dier.id,
+                steenNummer: nummer,
+                targetStealIdx: nil
+            )
+            showSpecialistChoiceDialog = true
+            return
+        }
+
+        // 1. Verwijder steen van tafel & leg bovenop stapel van actieve speler
         tafelStenen.removeAll { $0 == nummer }
         spelerStapels[actieveSpelerIndex].append(nummer)
 
         var omschrijving = "\(actieveSpeler.name) pakt steen \(nummer) van tafel"
 
-        // 3. Verwerk eventueel dier op deze steen
+        // 2. Verwerk eventueel dier op deze steen
         if let dier = dierOpSteen {
             if dier.id == "raaf" {
-                // Raaf: +1 wormfiche & vliegt naar een vrije open steen op de barbecue
+                // Raaf: +1 wormfiche & verplaatst direct naar de laagste vrije open steen (nooit op bezette steen!)
                 if totaalUitgedeeldeRaafFiches < 7, raafFiches.indices.contains(actieveSpelerIndex) {
                     raafFiches[actieveSpelerIndex] += 1
                     omschrijving += " + 🐦‍⬛ Raaf (+1 🪱 fiche)"
                 } else {
-                    omschrijving += " + 🐦‍⬛ Raaf (alle 7 fiches al op)"
+                    omschrijving += " + 🐦‍⬛ Raaf (alle 7 fiches op)"
                 }
                 if let nieuweSteen = plaatsSpecialistOpLaagsteVrijeSteen("raaf") {
                     omschrijving += " → Raaf op \(nieuweSteen)"
-                    if vrijeBarbecueStenen(exclusief: "raaf").count > 1 {
-                        raafVerplaatsSpelerNaam = actieveSpeler.name
-                        showRaafVerplaatsSheet = true
-                    }
+                } else {
+                    omschrijving += " → Raaf uit spel (geen vrije steen)"
                 }
             } else {
-                // Andere specialist (🪱, 🐔, 🦡, 🎲): naar deze speler (max 1 specialist tegelijk!)
-                let oudeMelding = geefSpecialistAanSpeler(dier.id, spelerIndex: actieveSpelerIndex)
+                specialistOnStone.removeValue(forKey: dier.id)
+                specialistOwners[dier.id] = actieveSpelerIndex
                 omschrijving += " + \(dier.emoji) \(dier.naam)"
-                if let om = oudeMelding {
-                    omschrijving += " (\(om))"
-                }
             }
         }
 
         laatsteMelding = omschrijving
+        volgendeBeurt(actieOmschrijving: omschrijving)
+    }
 
-        // 4. Volgende beurt registreren
+    /// Rondt de keuze af wanneer een speler een 2e specialist zou krijgen
+    private func voltooiSpecialistKeuze(
+        choice: (spelerIndex: Int, oudId: String, nieuwId: String, steenNummer: Int?, targetStealIdx: Int?),
+        houdNieuwe: Bool
+    ) {
+        HapticManager.shared.medium()
+        pendingSpecialistChoice = nil
+        let oudInfo = specialistInfo(for: choice.oudId)
+        let nieuwInfo = specialistInfo(for: choice.nieuwId)
+
+        var omschrijving = ""
+        if let steen = choice.steenNummer {
+            tafelStenen.removeAll { $0 == steen }
+            spelerStapels[choice.spelerIndex].append(steen)
+            omschrijving = "\(spelers[choice.spelerIndex].name) pakt steen \(steen)"
+        } else if let targetIdx = choice.targetStealIdx, spelers.indices.contains(targetIdx) {
+            omschrijving = "🐔 \(spelers[choice.spelerIndex].name) pakt Kloek van \(spelers[targetIdx].name)"
+        }
+
+        specialistOnStone.removeValue(forKey: choice.nieuwId)
+
+        if houdNieuwe {
+            let terugSteen = plaatsSpecialistOpLaagsteVrijeSteen(choice.oudId)
+            specialistOwners[choice.nieuwId] = choice.spelerIndex
+            let terugTekst = terugSteen.map { "steen \($0)" } ?? "uit spel"
+            omschrijving += " • houdt \(nieuwInfo?.emoji ?? "") \(nieuwInfo?.naam ?? ""), \(oudInfo?.emoji ?? "") → \(terugTekst)"
+        } else {
+            let terugSteen = plaatsSpecialistOpLaagsteVrijeSteen(choice.nieuwId)
+            specialistOwners[choice.oudId] = choice.spelerIndex
+            let terugTekst = terugSteen.map { "steen \($0)" } ?? "uit spel"
+            omschrijving += " • houdt \(oudInfo?.emoji ?? "") \(oudInfo?.naam ?? ""), \(nieuwInfo?.emoji ?? "") → \(terugTekst)"
+        }
+
+        laatsteMelding = omschrijving
         volgendeBeurt(actieOmschrijving: omschrijving)
     }
 
@@ -1371,32 +1497,53 @@ struct RegenwormenGameView: View {
         volgendeBeurt(actieOmschrijving: omschrijving)
     }
 
-    /// Medespeler heeft de 🐔 Kloek: steen blijft veilig, aanvaller pakt de Kloek af!
-    private func steelKloekVanMedespeler(van targetIndex: Int, beschermdeSteen: Int) {
+    /// Medespeler heeft de 🐔 Kloek: steen blijft veilig; Kloek gaat terug naar barbecue of naar de aanvaller
+    private func handelKloekAanvalAf(targetIndex: Int, beschermdeSteen: Int, neemKloekOver: Bool) {
+        pendingKloekAttack = nil
         HapticManager.shared.medium()
         let targetNaam = spelers[targetIndex].name
-        let oudeMelding = geefSpecialistAanSpeler("kloek", spelerIndex: actieveSpelerIndex)
-        var omschrijving = "🐔 \(actieveSpeler.name) pakt de Kloek af van \(targetNaam) (steen \(beschermdeSteen) blijft veilig!)"
-        if let om = oudeMelding {
-            omschrijving += " (\(om))"
+
+        if !neemKloekOver {
+            let terugSteen = plaatsSpecialistOpLaagsteVrijeSteen("kloek")
+            let waar = terugSteen.map { "steen \($0)" } ?? "uit spel"
+            let omschrijving = "🐔 Kloek van \(targetNaam) beschermt steen \(beschermdeSteen) en gaat terug op \(waar)!"
+            laatsteMelding = omschrijving
+            volgendeBeurt(actieOmschrijving: omschrijving)
+            return
         }
+
+        // Aanvaller pakt Kloek over — check of aanvaller al een andere specialist heeft!
+        if let huidige = specialistVanSpeler(actieveSpelerIndex), huidige.id != "kloek" {
+            pendingSpecialistChoice = (
+                spelerIndex: actieveSpelerIndex,
+                oudId: huidige.id,
+                nieuwId: "kloek",
+                steenNummer: nil,
+                targetStealIdx: targetIndex
+            )
+            showSpecialistChoiceDialog = true
+            return
+        }
+
+        specialistOnStone.removeValue(forKey: "kloek")
+        specialistOwners["kloek"] = actieveSpelerIndex
+        let omschrijving = "🐔 \(actieveSpeler.name) pakt de Kloek af van \(targetNaam) (steen \(beschermdeSteen) blijft veilig!)"
         laatsteMelding = omschrijving
         volgendeBeurt(actieOmschrijving: omschrijving)
     }
 
-    /// Mislukte worp: met ondersteuning voor 🐔 Kloek & terugplaatsen van specialisten op de laagste vrije steen
+    /// Mislukte worp: EERST barbecue-rij definitief maken (steen terug + hoogste omdraaien), DAN pas specialisten terugplaatsen op laagste vrije stenen!
     private func voerMislukteWorpUit(metKloekBescherming: Bool = false, draaiTafelSteenOm: Bool = true) {
         HapticManager.shared.warning()
 
         var omschrijving = "Mislukte worp van \(actieveSpeler.name)"
+        var terugTePlaatsenDieren: [String] = []
 
         if metKloekBescherming && heeftKloek(actieveSpelerIndex) {
-            // 🐔 Kloek beschermt de bovenste steen! Alleen de Kloek gaat terug op de laagste vrije steen.
-            if let terugSteen = plaatsSpecialistOpLaagsteVrijeSteen("kloek") {
-                omschrijving += ": 🐔 Kloek terug op steen \(terugSteen) (bovenste steen blijft veilig!)"
-            } else {
-                omschrijving += ": 🐔 Kloek ingeleverd (bovenste steen blijft veilig!)"
-            }
+            // 🐔 Kloek beschermt de bovenste steen! Kloek verlaat speler en gaat na stap 2 op de laagste vrije steen.
+            specialistOwners.removeValue(forKey: "kloek")
+            terugTePlaatsenDieren.append("kloek")
+            omschrijving += ": bovenste steen blijft veilig door 🐔 Kloek"
         } else {
             // 1. Als de speler stenen heeft: bovenste steen terug op tafel
             if let top = spelerStapels[actieveSpelerIndex].popLast() {
@@ -1407,13 +1554,10 @@ struct RegenwormenGameView: View {
                 omschrijving += ": steen \(top) terug op tafel"
             }
 
-            // 1b. Eventuele specialist van deze speler gaat terug op de laagste vrije steen
+            // 1b. Eventuele specialist van deze speler moet na stap 2 terug op tafel
             if let spec = specialistVanSpeler(actieveSpelerIndex) {
-                if let terugSteen = plaatsSpecialistOpLaagsteVrijeSteen(spec.id) {
-                    omschrijving += ", \(spec.emoji) \(spec.naam) → steen \(terugSteen)"
-                } else {
-                    specialistOwners.removeValue(forKey: spec.id)
-                }
+                specialistOwners.removeValue(forKey: spec.id)
+                terugTePlaatsenDieren.append(spec.id)
             }
         }
 
@@ -1423,11 +1567,21 @@ struct RegenwormenGameView: View {
             tafelStenen.removeAll { $0 == hoogsteOpen }
             omgedraaideStenen.insert(hoogsteOpen)
             omschrijving += ", steen \(hoogsteOpen) omgedraaid"
-            // Stond er een dier op die omgedraaide steen? Schuif door naar laagste vrije open steen!
             if let dier = dierOpHoogste {
-                if let nieuw = plaatsSpecialistOpLaagsteVrijeSteen(dier.id) {
-                    omschrijving += " (\(dier.emoji) → \(nieuw))"
+                specialistOnStone.removeValue(forKey: dier.id)
+                if !terugTePlaatsenDieren.contains(dier.id) {
+                    terugTePlaatsenDieren.append(dier.id)
                 }
+            }
+        }
+
+        // 3. Plaats nu pas alle terugkerende dieren op unieke laagste vrije open stenen
+        for dierId in terugTePlaatsenDieren {
+            let emoji = specialistInfo(for: dierId)?.emoji ?? ""
+            if let nieuw = plaatsSpecialistOpLaagsteVrijeSteen(dierId) {
+                omschrijving += " • \(emoji) → steen \(nieuw)"
+            } else {
+                omschrijving += " • \(emoji) uit spel"
             }
         }
 
@@ -1552,54 +1706,132 @@ struct RegenwormenGameView: View {
         activeGameManager.clearActiveGame()
     }
 
-    private var raafVerplaatsSheetView: some View {
-        NavigationStack {
-            VStack(spacing: 16) {
-                Text("🐦‍⬛").font(.system(size: 52))
-                Text("Waar vliegt de Raaf heen?").font(.title3.bold())
-                Text("\(raafVerplaatsSpelerNaam) heeft +1 🪱 regenwormfiche ontvangen! Kies op welke vrije steen op de barbecue de Raaf landt.")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
+    private func moveSpecialistSheetView(specId: String) -> some View {
+        let info = specialistInfo(for: specId)
+        let vrij = vrijeBarbecueStenen(exclusief: specId)
+        let huidigeSteen = specialistOnStone[specId]
+        let huidigeOwner = specialistOwners[specId]
+
+        return NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(spacing: 12) {
+                        Text(info?.emoji ?? "🎭").font(.system(size: 44))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(info?.naam ?? specId).font(.title3.bold())
+                            Text(info?.kracht ?? "").font(.caption).foregroundColor(.secondary)
+                        }
+                    }
                     .padding(.horizontal)
 
-                let vrij = vrijeBarbecueStenen(exclusief: "raaf")
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-                    ForEach(vrij, id: \.self) { steen in
-                        let isHuidig = specialistOnStone["raaf"] == steen
-                        Button(action: {
-                            HapticManager.shared.medium()
-                            specialistOnStone["raaf"] = steen
-                            laatsteMelding = "🐦‍⬛ Raaf geland op steen \(steen)!"
-                            saveDraft()
-                            showRaafVerplaatsSheet = false
-                        }) {
-                            VStack(spacing: 2) {
-                                Text("\(steen)").font(.title3.bold())
-                                Text(String(repeating: "🪱", count: wormen(voor: steen))).font(.caption2)
+                    // 1. Op een vrije barbecue-steen plaatsen
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Op barbecue-steen plaatsen").font(.headline)
+                        if vrij.isEmpty {
+                            Text("Geen vrije open stenen beschikbaar op de barbecue.")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        } else {
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                                ForEach(vrij, id: \.self) { steen in
+                                    let isHuidig = huidigeSteen == steen
+                                    let isLaagste = steen == vrij.first
+                                    Button(action: {
+                                        HapticManager.shared.medium()
+                                        specialistOwners.removeValue(forKey: specId)
+                                        specialistOnStone[specId] = steen
+                                        laatsteMelding = "\(info?.emoji ?? "") \(info?.naam ?? "") staat nu op steen \(steen)"
+                                        syncLastSnapshotSpecialists()
+                                        saveDraft()
+                                        moveSpecialistId = nil
+                                    }) {
+                                        VStack(spacing: 2) {
+                                            Text("\(steen)").font(.headline.bold())
+                                            Text(isLaagste ? "Laagste" : String(repeating: "🪱", count: wormen(voor: steen)))
+                                                .font(.system(size: 9, weight: .semibold))
+                                        }
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 9)
+                                        .background(isHuidig ? Color.purple : Color(UIColor.secondarySystemGroupedBackground))
+                                        .foregroundColor(isHuidig ? .white : .primary)
+                                        .cornerRadius(10)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 10)
+                                                .stroke(isLaagste ? Color.purple.opacity(0.6) : Color.clear, lineWidth: 1.5)
+                                        )
+                                    }
+                                    .buttonStyle(.plain)
+                                }
                             }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .background(isHuidig ? Color.purple : Color(UIColor.secondarySystemGroupedBackground))
-                            .foregroundColor(isHuidig ? .white : .primary)
-                            .cornerRadius(10)
                         }
-                        .buttonStyle(.plain)
                     }
+                    .padding(.horizontal)
+
+                    // 2. Bij een speler zetten (niet voor de Raaf!)
+                    if specId != "raaf" {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Bij een speler plaatsen").font(.headline)
+                            VStack(spacing: 8) {
+                                ForEach(spelers.indices, id: \.self) { idx in
+                                    let isEigenaar = huidigeOwner == idx
+                                    Button(action: {
+                                        HapticManager.shared.medium()
+                                        let extra = geefSpecialistAanSpeler(specId, spelerIndex: idx)
+                                        laatsteMelding = "\(info?.emoji ?? "") \(info?.naam ?? "") bij \(spelers[idx].name)" + (extra.map { " (\($0))" } ?? "")
+                                        syncLastSnapshotSpecialists()
+                                        saveDraft()
+                                        moveSpecialistId = nil
+                                    }) {
+                                        HStack {
+                                            Circle().fill(kleur(voor: idx)).frame(width: 10, height: 10)
+                                            Text(spelers[idx].name).font(.subheadline.bold()).foregroundColor(.primary)
+                                            Spacer()
+                                            if isEigenaar {
+                                                Text("Huidig").font(.caption.bold()).foregroundColor(.green)
+                                            }
+                                        }
+                                        .padding(12)
+                                        .background(isEigenaar ? kleur(voor: idx).opacity(0.16) : Color(UIColor.secondarySystemGroupedBackground))
+                                        .cornerRadius(10)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        .padding(.horizontal)
+                    }
+
+                    // 3. Uit het spel halen
+                    Button(role: .destructive, action: {
+                        HapticManager.shared.light()
+                        specialistOwners.removeValue(forKey: specId)
+                        specialistOnStone.removeValue(forKey: specId)
+                        laatsteMelding = "\(info?.emoji ?? "") \(info?.naam ?? "") uit het spel gehaald"
+                        syncLastSnapshotSpecialists()
+                        saveDraft()
+                        moveSpecialistId = nil
+                    }) {
+                        Label("Uit het spel halen", systemImage: "xmark.circle")
+                            .font(.subheadline.bold())
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(Color.red.opacity(0.12))
+                            .foregroundColor(.red)
+                            .cornerRadius(12)
+                    }
+                    .padding(.horizontal)
                 }
-                .padding(.horizontal)
-                Spacer()
+                .padding(.vertical)
             }
-            .padding(.top, 20)
-            .navigationTitle("Raaf verplaatsen")
+            .navigationTitle("Verplaats \(info?.naam ?? "dier")")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Klaar") { showRaafVerplaatsSheet = false }
+                    Button("Sluit") { moveSpecialistId = nil }
                 }
             }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
     }
 
     private var regenwormenUitbreidingSection: some View {
@@ -1691,20 +1923,7 @@ struct RegenwormenGameView: View {
 
                         Button(action: {
                             HapticManager.shared.light()
-                            if spec.id == "raaf" {
-                                raafVerplaatsSpelerNaam = "Handmatig"
-                                showRaafVerplaatsSheet = true
-                            } else if let current = specialistOwners[spec.id] {
-                                if current + 1 < spelers.count {
-                                    _ = geefSpecialistAanSpeler(spec.id, spelerIndex: current + 1)
-                                } else {
-                                    _ = plaatsSpecialistOpLaagsteVrijeSteen(spec.id)
-                                }
-                                saveDraft()
-                            } else if !spelers.isEmpty {
-                                _ = geefSpecialistAanSpeler(spec.id, spelerIndex: 0)
-                                saveDraft()
-                            }
+                            moveSpecialistId = spec.id
                         }) {
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack(spacing: 4) {

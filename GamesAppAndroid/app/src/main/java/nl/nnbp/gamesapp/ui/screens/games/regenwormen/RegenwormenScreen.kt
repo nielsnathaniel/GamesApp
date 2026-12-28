@@ -141,8 +141,10 @@ fun RegenwormenScreen(
     var raafFiches by remember { mutableStateOf(mutableListOf<Int>()) }
     var specialistOwners by remember { mutableStateOf(mapOf<String, Int>()) }
     var specialistOnStone by remember { mutableStateOf(mapOf<String, Int>()) }
-    var showRaafMoveDialog by remember { mutableStateOf(false) }
-    var raafMoverName by remember { mutableStateOf("") }
+    var moveSpecialistId by remember { mutableStateOf<String?>(null) }
+    // (playerIdx, oldSpecId, newSpecId, stoneNumberOrNull, targetStealIdxOrNull)
+    var pendingSpecialistChoice by remember { mutableStateOf<List<Any?>?>(null) }
+    var pendingKloekAttack by remember { mutableStateOf<Pair<Int, Int>?>(null) } // (targetIdx, protectedStone)
     var selectedAssignPlayerIndex by remember { mutableIntStateOf(0) }
     var turnHistory by remember { mutableStateOf(mutableListOf<RegenwormenTurnRecord>()) }
     var showHistoryDialog by remember { mutableStateOf(false) }
@@ -174,8 +176,7 @@ fun RegenwormenScreen(
 
     fun freeBarbecueStones(excludingId: String? = null): List<Int> {
         val occupied = specialistOnStone.filterKeys { it != excludingId }.values.toSet()
-        val free = tableStones.filter { it !in occupied }.sorted()
-        return if (free.isEmpty()) tableStones.sorted() else free
+        return tableStones.filter { it !in occupied }.sorted()
     }
 
     fun placeSpecialistOnLowestFreeStone(id: String): Int? {
@@ -725,6 +726,11 @@ fun RegenwormenScreen(
                                                         .clickable {
                                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                             val dier = specialistOn(stone)
+                                                            val existingOwned = specialistOwnedBy(activePlayerIndex)
+                                                            if (dier != null && dier.id != "raaf" && existingOwned != null && existingOwned.id != dier.id) {
+                                                                pendingSpecialistChoice = listOf(activePlayerIndex, existingOwned.id, dier.id, stone, null)
+                                                                return@clickable
+                                                            }
                                                             tableStones.remove(stone)
                                                             playerStacks[activePlayerIndex].add(stone)
                                                             var desc = "$activePlayerName pakt steen $stone ($worms 🪱)"
@@ -741,17 +747,15 @@ fun RegenwormenScreen(
                                                                         desc += " + 🐦‍⬛ Raaf (7 fiches op)"
                                                                     }
                                                                     val newSt = placeSpecialistOnLowestFreeStone("raaf")
-                                                                    if (newSt != null) {
-                                                                        desc += " → Raaf op $newSt"
-                                                                        if (freeBarbecueStones("raaf").size > 1) {
-                                                                            raafMoverName = activePlayerName
-                                                                            showRaafMoveDialog = true
-                                                                        }
-                                                                    }
+                                                                    desc += if (newSt != null) " → Raaf op $newSt" else " → Raaf uit spel"
                                                                 } else {
-                                                                    val oldMsg = giveSpecialistToPlayer(dier.id, activePlayerIndex)
+                                                                    val stones = specialistOnStone.toMutableMap()
+                                                                    stones.remove(dier.id)
+                                                                    specialistOnStone = stones
+                                                                    val owners = specialistOwners.toMutableMap()
+                                                                    owners[dier.id] = activePlayerIndex
+                                                                    specialistOwners = owners
                                                                     desc += " + ${dier.emoji} ${dier.name}"
-                                                                    if (oldMsg != null) desc += " ($oldMsg)"
                                                                 }
                                                             }
                                                             turnHistory.add(
@@ -886,28 +890,13 @@ fun RegenwormenScreen(
                                                     Button(
                                                         onClick = {
                                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                            val oldMsg = giveSpecialistToPlayer("kloek", activePlayerIndex)
-                                                            var desc = "🐔 $activePlayerName pakt de Kloek af van $otherName (steen $topStone blijft veilig!)"
-                                                            if (oldMsg != null) desc += " ($oldMsg)"
-                                                            turnHistory.add(
-                                                                RegenwormenTurnRecord(
-                                                                    turn = turnNumber,
-                                                                    player = activePlayerName,
-                                                                    description = desc,
-                                                                    tableStones = tableStones.toList(),
-                                                                    playerStacks = playerStacks.map { it.toList() }
-                                                                )
-                                                            )
-                                                            statusFeedback = desc
-                                                            activePlayerIndex = (activePlayerIndex + 1) % selectedPlayerNames.size
-                                                            turnNumber++
-                                                            saveDraft()
+                                                            pendingKloekAttack = otherIdx to topStone
                                                         },
                                                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                                         shape = RoundedCornerShape(8.dp)
                                                     ) {
-                                                        Text("🐔 Pak Kloek ($topStone veilig)", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                        Text("🐔 Kloek ($topStone veilig)", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                                     }
                                                 } else {
                                                     Button(
@@ -1153,20 +1142,7 @@ fun RegenwormenScreen(
                                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
                                                 .clickable {
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    if (spec.id == "raaf") {
-                                                        raafMoverName = "Handmatig"
-                                                        showRaafMoveDialog = true
-                                                    } else if (ownerIdx != null) {
-                                                        if (ownerIdx + 1 < selectedPlayerNames.size) {
-                                                            giveSpecialistToPlayer(spec.id, ownerIdx + 1)
-                                                        } else {
-                                                            placeSpecialistOnLowestFreeStone(spec.id)
-                                                        }
-                                                        saveDraft()
-                                                    } else if (selectedPlayerNames.isNotEmpty()) {
-                                                        giveSpecialistToPlayer(spec.id, 0)
-                                                        saveDraft()
-                                                    }
+                                                    moveSpecialistId = spec.id
                                                 }
                                                 .padding(horizontal = 10.dp, vertical = 8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -1222,9 +1198,14 @@ fun RegenwormenScreen(
         fun executeMissedRoll(kloekProtects: Boolean, flipTableStone: Boolean) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             var msg = "Mislukte worp van $activeName"
+            val toReturn = mutableListOf<String>()
+
             if (kloekProtects && activeHasKloek) {
-                val backSt = placeSpecialistOnLowestFreeStone("kloek")
-                msg += if (backSt != null) ": 🐔 Kloek terug op steen $backSt (steen blijft veilig!)" else ": 🐔 Kloek ingeleverd (steen blijft veilig!)"
+                val owners = specialistOwners.toMutableMap()
+                owners.remove("kloek")
+                specialistOwners = owners
+                toReturn.add("kloek")
+                msg += ": bovenste steen blijft veilig door 🐔 Kloek"
             } else {
                 val activeStack = playerStacks.getOrNull(activePlayerIndex)
                 if (!activeStack.isNullOrEmpty()) {
@@ -1235,8 +1216,10 @@ fun RegenwormenScreen(
                 }
                 val activeSpec = specialistOwnedBy(activePlayerIndex)
                 if (activeSpec != null) {
-                    val backSt = placeSpecialistOnLowestFreeStone(activeSpec.id)
-                    if (backSt != null) msg += ", ${activeSpec.emoji} → $backSt"
+                    val owners = specialistOwners.toMutableMap()
+                    owners.remove(activeSpec.id)
+                    specialistOwners = owners
+                    toReturn.add(activeSpec.id)
                 }
             }
             if (flipTableStone) {
@@ -1247,10 +1230,17 @@ fun RegenwormenScreen(
                     flippedStones.add(highest)
                     msg += ", $highest omgedraaid"
                     if (dierOpHoogste != null) {
-                        val movedTo = placeSpecialistOnLowestFreeStone(dierOpHoogste.id)
-                        if (movedTo != null) msg += " (${dierOpHoogste.emoji} → $movedTo)"
+                        val stones = specialistOnStone.toMutableMap()
+                        stones.remove(dierOpHoogste.id)
+                        specialistOnStone = stones
+                        if (dierOpHoogste.id !in toReturn) toReturn.add(dierOpHoogste.id)
                     }
                 }
+            }
+            for (dierId in toReturn) {
+                val emoji = regenwormenSpecialists.firstOrNull { it.id == dierId }?.emoji ?: ""
+                val backSt = placeSpecialistOnLowestFreeStone(dierId)
+                msg += if (backSt != null) " • $emoji → steen $backSt" else " • $emoji uit spel"
             }
             turnHistory.add(
                 RegenwormenTurnRecord(
@@ -1320,50 +1310,195 @@ fun RegenwormenScreen(
         )
     }
 
-    // Raaf verplaatsen dialog (na pakken van Raaf-steen of handmatig tikken)
-    if (showRaafMoveDialog) {
-        val freeStones = freeBarbecueStones("raaf")
+    // Keuze bij 2e specialist (max 1 tegelijk)
+    if (pendingSpecialistChoice != null) {
+        val ch = pendingSpecialistChoice!!
+        val pIdx = ch[0] as Int
+        val oudId = ch[1] as String
+        val nieuwId = ch[2] as String
+        val stoneNum = ch[3] as Int?
+        val targetIdx = ch[4] as Int?
+        val oudInfo = regenwormenSpecialists.firstOrNull { it.id == oudId }
+        val nieuwInfo = regenwormenSpecialists.firstOrNull { it.id == nieuwId }
+        val pName = selectedPlayerNames.getOrElse(pIdx) { "" }
+
+        fun finishChoice(keepNew: Boolean) {
+            pendingSpecialistChoice = null
+            var desc = if (stoneNum != null) {
+                tableStones.remove(stoneNum)
+                playerStacks[pIdx].add(stoneNum)
+                "$pName pakt steen $stoneNum"
+            } else {
+                val tName = targetIdx?.let { selectedPlayerNames.getOrNull(it) } ?: ""
+                "🐔 $pName pakt Kloek van $tName"
+            }
+            val stones = specialistOnStone.toMutableMap()
+            stones.remove(nieuwId)
+            specialistOnStone = stones
+            if (keepNew) {
+                val backSt = placeSpecialistOnLowestFreeStone(oudId)
+                val owners = specialistOwners.toMutableMap()
+                owners[nieuwId] = pIdx
+                specialistOwners = owners
+                desc += " • houdt ${nieuwInfo?.emoji} ${nieuwInfo?.name}, ${oudInfo?.emoji} → ${backSt?.let { "steen $it" } ?: "uit spel"}"
+            } else {
+                val backSt = placeSpecialistOnLowestFreeStone(nieuwId)
+                val owners = specialistOwners.toMutableMap()
+                owners[oudId] = pIdx
+                specialistOwners = owners
+                desc += " • houdt ${oudInfo?.emoji} ${oudInfo?.name}, ${nieuwInfo?.emoji} → ${backSt?.let { "steen $it" } ?: "uit spel"}"
+            }
+            turnHistory.add(RegenwormenTurnRecord(turnNumber, pName, desc, tableStones.toList(), playerStacks.map { it.toList() }))
+            statusFeedback = desc
+            activePlayerIndex = (activePlayerIndex + 1) % selectedPlayerNames.size
+            turnNumber++
+            saveDraft()
+        }
+
         AlertDialog(
-            onDismissRequest = { showRaafMoveDialog = false },
-            title = { Text("🐦‍⬛ Waar vliegt de Raaf heen?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        if (raafMoverName == "Handmatig") "Kies de open barbecue-steen waar de Raaf op staat:"
-                        else "$raafMoverName kreeg +1 🪱 regenwormfiche! Kies op welke vrije steen de Raaf landt:",
-                        fontSize = 13.sp
-                    )
-                    freeStones.chunked(4).forEach { row ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            row.forEach { st ->
-                                val isCur = specialistOnStone["raaf"] == st
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isCur) Color(0xFF8E24AA) else MaterialTheme.colorScheme.surfaceVariant)
-                                        .clickable {
-                                            val updated = specialistOnStone.toMutableMap()
-                                            updated["raaf"] = st
-                                            specialistOnStone = updated
-                                            statusFeedback = "🐦‍⬛ Raaf geland op steen $st!"
-                                            saveDraft()
-                                            showRaafMoveDialog = false
-                                        }
-                                        .padding(vertical = 8.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("$st", fontWeight = FontWeight.Bold, color = if (isCur) Color.White else MaterialTheme.colorScheme.onSurface)
-                                }
-                            }
-                            if (row.size < 4) repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                        }
+            onDismissRequest = { pendingSpecialistChoice = null },
+            title = { Text("Max. 1 specialist! Welke houd je?") },
+            text = { Text("$pName heeft al ${oudInfo?.emoji} ${oudInfo?.name} en krijgt ${nieuwInfo?.emoji} ${nieuwInfo?.name}. De andere gaat terug op de laagste vrije open steen.") },
+            confirmButton = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(onClick = { finishChoice(true) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Behoud ${nieuwInfo?.emoji} ${nieuwInfo?.name} (${oudInfo?.emoji} → tafel)", fontSize = 12.sp)
+                    }
+                    OutlinedButton(onClick = { finishChoice(false) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Behoud ${oudInfo?.emoji} ${oudInfo?.name} (${nieuwInfo?.emoji} → tafel)", fontSize = 12.sp)
                     }
                 }
             },
+            dismissButton = { TextButton(onClick = { pendingSpecialistChoice = null }) { Text("Annuleren") } }
+        )
+    }
+
+    // Keuze bij aanval op speler met 🐔 Kloek
+    if (pendingKloekAttack != null) {
+        val (targetIdx, protectedStone) = pendingKloekAttack!!
+        val targetName = selectedPlayerNames.getOrElse(targetIdx) { "" }
+        val activeName = selectedPlayerNames.getOrElse(activePlayerIndex) { "" }
+        AlertDialog(
+            onDismissRequest = { pendingKloekAttack = null },
+            title = { Text("🐔 Kloek beschermt steen $protectedStone!") },
+            text = { Text("De bovenste steen ($protectedStone) van $targetName blijft veilig liggen. Kies wat er met de Kloek gebeurt:") },
             confirmButton = {
-                TextButton(onClick = { showRaafMoveDialog = false }) { Text("Klaar") }
-            }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(
+                        onClick = {
+                            pendingKloekAttack = null
+                            val backSt = placeSpecialistOnLowestFreeStone("kloek")
+                            val desc = "🐔 Kloek van $targetName beschermt steen $protectedStone en gaat terug op ${backSt?.let { "steen $it" } ?: "uit spel"}!"
+                            turnHistory.add(RegenwormenTurnRecord(turnNumber, activeName, desc, tableStones.toList(), playerStacks.map { it.toList() }))
+                            statusFeedback = desc
+                            activePlayerIndex = (activePlayerIndex + 1) % selectedPlayerNames.size
+                            turnNumber++
+                            saveDraft()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("🐔 Kloek terug op barbecue", fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            pendingKloekAttack = null
+                            val existingOwned = specialistOwnedBy(activePlayerIndex)
+                            if (existingOwned != null && existingOwned.id != "kloek") {
+                                pendingSpecialistChoice = listOf(activePlayerIndex, existingOwned.id, "kloek", null, targetIdx)
+                            } else {
+                                val stones = specialistOnStone.toMutableMap(); stones.remove("kloek"); specialistOnStone = stones
+                                val owners = specialistOwners.toMutableMap(); owners["kloek"] = activePlayerIndex; specialistOwners = owners
+                                val desc = "🐔 $activeName pakt de Kloek af van $targetName (steen $protectedStone blijft veilig!)"
+                                turnHistory.add(RegenwormenTurnRecord(turnNumber, activeName, desc, tableStones.toList(), playerStacks.map { it.toList() }))
+                                statusFeedback = desc
+                                activePlayerIndex = (activePlayerIndex + 1) % selectedPlayerNames.size
+                                turnNumber++
+                                saveDraft()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("🐔 $activeName pakt Kloek af", fontSize = 12.sp)
+                    }
+                }
+            },
+            dismissButton = { TextButton(onClick = { pendingKloekAttack = null }) { Text("Annuleren") } }
+        )
+    }
+
+    // Algemene "Verplaats dier" dialog voor alle 5 specialisten
+    if (moveSpecialistId != null) {
+        val specId = moveSpecialistId!!
+        val info = regenwormenSpecialists.firstOrNull { it.id == specId }
+        val freeStones = freeBarbecueStones(specId)
+        AlertDialog(
+            onDismissRequest = { moveSpecialistId = null },
+            title = { Text("${info?.emoji ?: ""} Verplaats ${info?.name ?: specId}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Op vrije barbecue-steen zetten:", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    if (freeStones.isEmpty()) {
+                        Text("Geen vrije open stenen over.", fontSize = 12.sp, color = Color.Gray)
+                    } else {
+                        freeStones.chunked(4).forEach { row ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                row.forEach { st ->
+                                    val isCur = specialistOnStone[specId] == st
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (isCur) Color(0xFF8E24AA) else MaterialTheme.colorScheme.surfaceVariant)
+                                            .clickable {
+                                                val owners = specialistOwners.toMutableMap(); owners.remove(specId); specialistOwners = owners
+                                                val stones = specialistOnStone.toMutableMap(); stones[specId] = st; specialistOnStone = stones
+                                                statusFeedback = "${info?.emoji} ${info?.name} staat nu op steen $st"
+                                                saveDraft()
+                                                moveSpecialistId = null
+                                            }
+                                            .padding(vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("$st", fontWeight = FontWeight.Bold, color = if (isCur) Color.White else MaterialTheme.colorScheme.onSurface)
+                                    }
+                                }
+                                if (row.size < 4) repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                    if (specId != "raaf") {
+                        Text("Bij een speler zetten:", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        selectedPlayerNames.forEachIndexed { idx, pName ->
+                            val isOwn = specialistOwners[specId] == idx
+                            OutlinedButton(
+                                onClick = {
+                                    val extra = giveSpecialistToPlayer(specId, idx)
+                                    statusFeedback = "${info?.emoji} ${info?.name} bij $pName" + (extra?.let { " ($it)" } ?: "")
+                                    saveDraft()
+                                    moveSpecialistId = null
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (isOwn) "$pName (huidig)" else pName, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    TextButton(
+                        onClick = {
+                            val owners = specialistOwners.toMutableMap(); owners.remove(specId); specialistOwners = owners
+                            val stones = specialistOnStone.toMutableMap(); stones.remove(specId); specialistOnStone = stones
+                            statusFeedback = "${info?.emoji} ${info?.name} uit het spel gehaald"
+                            saveDraft()
+                            moveSpecialistId = null
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Uit het spel halen", color = WarningRed, fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { moveSpecialistId = null }) { Text("Sluiten") } }
         )
     }
 
