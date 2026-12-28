@@ -406,7 +406,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.8.4;
-				PRODUCT_BUNDLE_IDENTIFIER = nl.nnbp.GamesApp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nntertainment.GamesApp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -438,7 +438,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.8.4;
-				PRODUCT_BUNDLE_IDENTIFIER = nl.nnbp.GamesApp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nntertainment.GamesApp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -457,7 +457,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.1;
 				MARKETING_VERSION = 1.8.4;
-				PRODUCT_BUNDLE_IDENTIFIER = nl.nnbp.GamesAppTests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nntertainment.GamesAppTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
@@ -477,7 +477,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.1;
 				MARKETING_VERSION = 1.8.4;
-				PRODUCT_BUNDLE_IDENTIFIER = nl.nnbp.GamesAppTests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nntertainment.GamesAppTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
@@ -494,7 +494,7 @@
 				DEVELOPMENT_TEAM = ARHS2R6PNJ;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.8.4;
-				PRODUCT_BUNDLE_IDENTIFIER = nl.nnbp.GamesAppUITests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nntertainment.GamesAppUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
@@ -511,7 +511,7 @@
 				DEVELOPMENT_TEAM = ARHS2R6PNJ;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.8.4;
-				PRODUCT_BUNDLE_IDENTIFIER = nl.nnbp.GamesAppUITests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nntertainment.GamesAppUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
